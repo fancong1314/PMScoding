@@ -107,49 +107,86 @@ export const mockConstructionContracts: ConstructionContract[] = [
   { id: 45, projectId: 10, contractNo: 'NG-HT-2025-045', contractName: '废酸处理系统施工合同' },
 ];
 
-const personTypes = ['项目经理', '技术负责人', '安全员', '质量员', '施工员', '电焊工', '钳工', '电工', '起重工', '架子工', '钢筋工', '混凝土工', '管道工', '仪表工', '油漆工'];
+/** 仅「项目经理」「项目负责人」可发起/审批关键岗位变更与请假 */
+export const KEY_PERSON_TYPES = ['项目经理', '项目负责人'] as const;
+export type KeyPersonType = (typeof KEY_PERSON_TYPES)[number];
+
+export function isKeyPersonType(personType: string): boolean {
+  return (KEY_PERSON_TYPES as readonly string[]).includes(personType);
+}
+
+const personTypes = ['项目负责人', '项目经理', '技术负责人', '安全员', '质量员', '施工员', '电焊工', '钳工', '电工', '起重工', '架子工', '钢筋工', '混凝土工', '管道工', '仪表工'];
 const companyNames = ['中冶建工集团有限公司', '中国二十冶集团有限公司', '上海宝冶工程技术有限公司', '中钢设备有限公司', '江苏南通二建集团有限公司', '中国五冶集团有限公司', '中建三局第一建设工程有限公司'];
 const approvers = ['张建国', '李明辉', '王德发', '赵志强', '陈文斌'];
 
 let memberId = 1;
 
-function generateMembers(contractId: number, projectId: number, contractName: string, contractNo: string, count: number): ConstructionMember[] {
+const memberNames = [
+  '张伟', '刘强', '王磊', '李鹏', '赵军', '陈明', '周涛', '吴刚', '钱峰', '孙亮',
+  '朱勇', '何平', '林杰', '杨波', '黄鑫', '韩文', '马超', '郑龙', '沈浩', '曹毅',
+  '冯志', '蒋斌', '蔡辉', '潘峰', '董凯', '魏松', '苏杰', '叶翔', '姚磊', '罗明',
+];
+const attachmentTypes = ['施工人员资质证书', '特种作业操作证', '安全管理资格证', '技能等级证书', '职业健康体检报告'];
+const rejectReasons = [
+  '资质证书已过期，请更新后重新提交',
+  '人员信息与实际不符，请核实',
+  '体检报告缺少必要项目，需重新体检',
+  '安全培训记录不完整',
+];
+
+/** 确定性生成：每个合同至少覆盖待审批 / 已通过 / 已驳回三类状态 */
+function generateMembers(
+  contractId: number,
+  _projectId: number,
+  contractName: string,
+  contractNo: string,
+  count: number,
+): ConstructionMember[] {
   const members: ConstructionMember[] = [];
-  for (let i = 0; i < count; i++) {
-    const statusRand = Math.random();
+  const safeCount = Math.max(count, 6);
+  for (let i = 0; i < safeCount; i++) {
+    // 前 2 条待审批、中间多条已通过、末尾至少 1 条已驳回
     let status: 'pending' | 'approved' | 'rejected';
-    if (statusRand < 0.3) status = 'pending';
-    else if (statusRand < 0.85) status = 'approved';
-    else status = 'rejected';
+    if (i < 2) status = 'pending';
+    else if (i >= safeCount - Math.max(1, Math.floor(safeCount * 0.15))) status = 'rejected';
+    else status = 'approved';
 
-    const submitDate = new Date(2026, 5, 5 + Math.floor(Math.random() * 25));
-    const approveDate = new Date(submitDate);
-    approveDate.setDate(approveDate.getDate() + Math.floor(Math.random() * 5) + 1);
+    const day = 5 + (i % 25);
+    const entryDay = 1 + (i % 15);
+    const exitDay = 1 + (i % 28);
+    const hour = 8 + (i % 10);
+    const minute = (i * 7) % 60;
 
-    const entryDate = new Date(2026, 5, 1 + Math.floor(Math.random() * 15));
-    const exitDate = new Date(2026, 11, 1 + Math.floor(Math.random() * 30));
+    // 前两名固定为关键岗位：项目负责人、项目经理（入场审批默认已通过）
+    const personType = i === 0 ? '项目负责人' : i === 1 ? '项目经理' : personTypes[i % personTypes.length];
+    const roleStatus: ConstructionMember['status'] = i < 2 ? 'approved' : status;
 
     members.push({
       id: memberId++,
       contractId,
       contractName,
       contractNo,
-      companyName: companyNames[Math.floor(Math.random() * companyNames.length)],
-      name: ['张伟', '刘强', '王磊', '李鹏', '赵军', '陈明', '周涛', '吴刚', '钱峰', '孙亮', '朱勇', '何平', '林杰', '杨波', '黄鑫', '韩文', '马超', '郑龙', '沈浩', '曹毅',
-        '冯志', '蒋斌', '蔡辉', '潘峰', '董凯', '魏松', '苏杰', '叶翔', '姚磊', '罗明'][Math.floor(Math.random() * 30)],
-      idCard: `320${String(Math.floor(Math.random() * 10))}${String(1980 + Math.floor(Math.random() * 20))}${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000 + 1000))}`,
-      phone: `1${String(Math.floor(Math.random() * 10))}${String(Math.floor(Math.random() * 900000000 + 100000000))}`,
-      personType: personTypes[Math.floor(Math.random() * personTypes.length)],
-      attachmentName: `${['施工人员资质证书', '特种作业操作证', '安全管理资格证', '技能等级证书', '职业健康体检报告'][Math.floor(Math.random() * 5)]}${memberId}.pdf`,
-      entryTime: `${entryDate.getFullYear()}-${String(entryDate.getMonth() + 1).padStart(2, '0')}-${String(entryDate.getDate()).padStart(2, '0')}`,
-      exitTime: `${exitDate.getFullYear()}-${String(exitDate.getMonth() + 1).padStart(2, '0')}-${String(exitDate.getDate()).padStart(2, '0')}`,
-      status,
-      submitTime: `${submitDate.getFullYear()}-${String(submitDate.getMonth() + 1).padStart(2, '0')}-${String(submitDate.getDate()).padStart(2, '0')} ${String(Math.floor(Math.random() * 10) + 8).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`,
-      approveTime: status === 'approved' || status === 'rejected'
-        ? `${approveDate.getFullYear()}-${String(approveDate.getMonth() + 1).padStart(2, '0')}-${String(approveDate.getDate()).padStart(2, '0')} ${String(Math.floor(Math.random() * 5) + 9).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`
-        : '',
-      approver: status === 'approved' || status === 'rejected' ? approvers[Math.floor(Math.random() * approvers.length)] : '',
-      approveComment: status === 'approved' ? '资质齐全，同意入场' : status === 'rejected' ? ['资质证书已过期，请更新后重新提交', '人员信息与实际不符，请核实', '体检报告缺少必要项目，需重新体检', '安全培训记录不完整'][Math.floor(Math.random() * 4)] : '',
+      companyName: companyNames[i % companyNames.length],
+      name: i === 0 ? '李卫东' : i === 1 ? '王建国' : memberNames[i % memberNames.length],
+      idCard: `3201${1985 + (i % 15)}${String((i % 12) + 1).padStart(2, '0')}${String((i % 28) + 1).padStart(2, '0')}${String(1000 + ((contractId * 17 + i) % 9000))}`,
+      phone: i === 0 ? '13805169876' : i === 1 ? '13905161234' : `138${String(10000000 + contractId * 1000 + i).padStart(8, '0')}`,
+      personType,
+      attachmentName: `${attachmentTypes[i % attachmentTypes.length]}${memberId}.pdf`,
+      entryTime: `2026-06-${String(entryDay).padStart(2, '0')}`,
+      exitTime: `2026-12-${String(exitDay).padStart(2, '0')}`,
+      status: roleStatus,
+      submitTime: `2026-06-${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+      approveTime:
+        roleStatus === 'approved' || roleStatus === 'rejected'
+          ? `2026-06-${String(Math.min(day + 2, 28)).padStart(2, '0')} ${String(9 + (i % 5)).padStart(2, '0')}:${String((i * 11) % 60).padStart(2, '0')}`
+          : '',
+      approver: roleStatus === 'approved' || roleStatus === 'rejected' ? approvers[i % approvers.length] : '',
+      approveComment:
+        roleStatus === 'approved'
+          ? '资质齐全，同意入场'
+          : roleStatus === 'rejected'
+            ? rejectReasons[i % rejectReasons.length]
+            : '',
     });
   }
   return members;
@@ -211,3 +248,191 @@ export const mockConstructionMembers: ConstructionMember[] = [
   ...generateMembers(44, 10, '酸再生系统安装合同', 'NG-HT-2025-044', 16),
   ...generateMembers(45, 10, '废酸处理系统施工合同', 'NG-HT-2025-045', 15),
 ];
+
+export type MemberApplyStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ConstructionChangeApply {
+  id: string;
+  projectId: number;
+  contractId: number;
+  memberId: number;
+  /** 变更岗位类型 */
+  personType: KeyPersonType;
+  currentName: string;
+  currentPhone: string;
+  currentIdCard: string;
+  newName: string;
+  newPhone: string;
+  newIdCard: string;
+  newEntryTime: string;
+  /** 变更原因（乙方填写） */
+  changeReason: string;
+  /** 已上传附件名（演示） */
+  attachments: { configId: string; docName: string; files: string[] }[];
+  applicant: string;
+  applyTime: string;
+  status: MemberApplyStatus;
+  approver: string;
+  approveTime: string;
+  approveResult: '' | '通过' | '不通过';
+  approveReason: string;
+}
+
+export interface ConstructionLeaveApply {
+  id: string;
+  projectId: number;
+  contractId: number;
+  memberId: number;
+  personType: KeyPersonType;
+  name: string;
+  phone: string;
+  entryTime: string;
+  planLeaveTime: string;
+  planReturnTime: string;
+  leaveReason: string;
+  attachments: { configId: string; docName: string; files: string[] }[];
+  applicant: string;
+  applyTime: string;
+  status: MemberApplyStatus;
+  approver: string;
+  approveTime: string;
+  approveResult: '' | '通过' | '不通过';
+  approveReason: string;
+}
+
+function findKeyMember(contractId: number, personType: KeyPersonType): ConstructionMember | undefined {
+  return mockConstructionMembers.find((m) => m.contractId === contractId && m.personType === personType);
+}
+
+function buildChangeApplies(): ConstructionChangeApply[] {
+  const list: ConstructionChangeApply[] = [];
+  let seq = 1;
+  const seedContracts = [
+    { contractId: 1, projectId: 1, role: '项目负责人' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 1, projectId: 1, role: '项目经理' as KeyPersonType, status: 'approved' as MemberApplyStatus },
+    { contractId: 2, projectId: 1, role: '项目负责人' as KeyPersonType, status: 'rejected' as MemberApplyStatus },
+    { contractId: 9, projectId: 2, role: '项目负责人' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 9, projectId: 2, role: '项目经理' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 14, projectId: 3, role: '项目负责人' as KeyPersonType, status: 'approved' as MemberApplyStatus },
+    { contractId: 18, projectId: 4, role: '项目经理' as KeyPersonType, status: 'rejected' as MemberApplyStatus },
+    { contractId: 21, projectId: 5, role: '项目负责人' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+  ];
+  seedContracts.forEach((s, idx) => {
+    const m = findKeyMember(s.contractId, s.role);
+    if (!m) return;
+    const approved = s.status === 'approved';
+    const rejected = s.status === 'rejected';
+    list.push({
+      id: `chg-${String(seq++).padStart(3, '0')}`,
+      projectId: s.projectId,
+      contractId: s.contractId,
+      memberId: m.id,
+      personType: s.role,
+      currentName: m.name,
+      currentPhone: m.phone,
+      currentIdCard: m.idCard,
+      newName: ['陈志远', '周海峰', '刘文斌', '孙启明', '赵宏伟'][idx % 5],
+      newPhone: `139${String(20000000 + idx * 1111).padStart(8, '0')}`,
+      newIdCard: `320106198${idx}0512${String(1000 + idx).slice(-4)}`,
+      newEntryTime: `2026-07-${String(10 + (idx % 15)).padStart(2, '0')}`,
+      changeReason: s.role === '项目负责人'
+        ? '原项目负责人因岗位调整需更换，新任人员已具备相应执业资格'
+        : '原项目经理因身体原因长期休假，申请更换项目经理',
+      attachments: [
+        { configId: 'ac-cm-chg-1', docName: '新任人员资格证书', files: ['建造师证书.pdf', '安全生产考核合格证.pdf'] },
+        { configId: 'ac-cm-chg-2', docName: '变更说明函', files: idx % 2 === 0 ? ['变更说明函.pdf'] : [] },
+      ],
+      applicant: '乙方经办人-供应商系统',
+      applyTime: `2026-06-${String(18 + (idx % 10)).padStart(2, '0')} ${String(9 + (idx % 6)).padStart(2, '0')}:30:00`,
+      status: s.status,
+      approver: approved || rejected ? approvers[idx % approvers.length] : '',
+      approveTime: approved || rejected ? `2026-06-${String(20 + (idx % 8)).padStart(2, '0')} 14:20:00` : '',
+      approveResult: approved ? '通过' : rejected ? '不通过' : '',
+      approveReason: approved
+        ? '资质材料齐全，同意更换'
+        : rejected
+          ? '新任人员资格证书有效期不足，请补充后重新提交'
+          : '',
+    });
+  });
+  return list;
+}
+
+function buildLeaveApplies(): ConstructionLeaveApply[] {
+  const list: ConstructionLeaveApply[] = [];
+  let seq = 1;
+  const seedContracts = [
+    { contractId: 1, projectId: 1, role: '项目经理' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 1, projectId: 1, role: '项目负责人' as KeyPersonType, status: 'approved' as MemberApplyStatus },
+    { contractId: 2, projectId: 1, role: '项目经理' as KeyPersonType, status: 'rejected' as MemberApplyStatus },
+    { contractId: 9, projectId: 2, role: '项目经理' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 14, projectId: 3, role: '项目负责人' as KeyPersonType, status: 'pending' as MemberApplyStatus },
+    { contractId: 21, projectId: 5, role: '项目经理' as KeyPersonType, status: 'approved' as MemberApplyStatus },
+    { contractId: 28, projectId: 6, role: '项目负责人' as KeyPersonType, status: 'rejected' as MemberApplyStatus },
+  ];
+  seedContracts.forEach((s, idx) => {
+    const m = findKeyMember(s.contractId, s.role);
+    if (!m) return;
+    const approved = s.status === 'approved';
+    const rejected = s.status === 'rejected';
+    list.push({
+      id: `leave-${String(seq++).padStart(3, '0')}`,
+      projectId: s.projectId,
+      contractId: s.contractId,
+      memberId: m.id,
+      personType: s.role,
+      name: m.name,
+      phone: m.phone,
+      entryTime: m.entryTime,
+      planLeaveTime: `2026-07-${String(5 + (idx % 20)).padStart(2, '0')}`,
+      planReturnTime: `2026-07-${String(12 + (idx % 15)).padStart(2, '0')}`,
+      leaveReason: idx % 2 === 0
+        ? '因家中有事需短期离场处理，期间由副职代行现场管理职责'
+        : '就医复查需请假，已安排临时负责人在岗',
+      attachments: [
+        { configId: 'ac-cm-leave-1', docName: '请假申请表', files: ['请假申请表（盖章）.pdf'] },
+        { configId: 'ac-cm-leave-2', docName: '其他证明材料', files: idx % 3 === 0 ? ['医院证明.jpg'] : [] },
+      ],
+      applicant: '乙方经办人-供应商系统',
+      applyTime: `2026-06-${String(15 + (idx % 12)).padStart(2, '0')} ${String(10 + (idx % 5)).padStart(2, '0')}:15:00`,
+      status: s.status,
+      approver: approved || rejected ? approvers[idx % approvers.length] : '',
+      approveTime: approved || rejected ? `2026-06-${String(17 + (idx % 10)).padStart(2, '0')} 16:00:00` : '',
+      approveResult: approved ? '通过' : rejected ? '不通过' : '',
+      approveReason: approved
+        ? '请假事由合理，同意离场'
+        : rejected
+          ? '现场正处于关键节点，暂不同意请假，请另行安排'
+          : '',
+    });
+  });
+  return list;
+}
+
+export const mockConstructionChangeApplies: ConstructionChangeApply[] = buildChangeApplies();
+export const mockConstructionLeaveApplies: ConstructionLeaveApply[] = buildLeaveApplies();
+
+export function getChangeAppliesByContract(contractId: number): ConstructionChangeApply[] {
+  return mockConstructionChangeApplies.filter((a) => a.contractId === contractId);
+}
+
+export function getLeaveAppliesByContract(contractId: number): ConstructionLeaveApply[] {
+  return mockConstructionLeaveApplies.filter((a) => a.contractId === contractId);
+}
+
+export function getPendingChangeByMember(memberId: number): ConstructionChangeApply | undefined {
+  return mockConstructionChangeApplies.find((a) => a.memberId === memberId && a.status === 'pending');
+}
+
+export function getPendingLeaveByMember(memberId: number): ConstructionLeaveApply | undefined {
+  return mockConstructionLeaveApplies.find((a) => a.memberId === memberId && a.status === 'pending');
+}
+
+export function getOperationRecordsByContract(contractId: number): {
+  type: '变更' | '请假';
+  record: ConstructionChangeApply | ConstructionLeaveApply;
+}[] {
+  const changes = getChangeAppliesByContract(contractId).map((r) => ({ type: '变更' as const, record: r }));
+  const leaves = getLeaveAppliesByContract(contractId).map((r) => ({ type: '请假' as const, record: r }));
+  return [...changes, ...leaves].sort((a, b) => b.record.applyTime.localeCompare(a.record.applyTime));
+}

@@ -26,7 +26,7 @@ const DEFAULT_COLUMNS: ColumnDef[] = [
   { id: 'implementUnit',    label: '实施主管单位',        visible: false, width: 120 },
   { id: 'professionalUnit', label: '专业主管单位',        visible: false, width: 120 },
   { id: 'projectCategory',  label: '项目类别',            visible: true,  width: 100 },
-  { id: 'budgetAmount',     label: '立项总概算(万元)',    visible: true,  width: 140 },
+  { id: 'budgetAmount',     label: '立项申报金额（万元）',    visible: true,  width: 140 },
   { id: 'declareFee',       label: '申报费用(万元)',      visible: false, width: 120 },
   { id: 'isCapitalOverhaul', label: '是否资本性营缮',     visible: false, width: 120 },
   { id: 'argumentApplyNo',  label: '论证申请单号',        visible: false, width: 130 },
@@ -43,7 +43,7 @@ const DEFAULT_COLUMNS: ColumnDef[] = [
   { id: 'applicant',        label: '申报人',              visible: true,  width: 90  },
 ];
 
-const STORAGE_KEY = 'ng_init_decl_plans_v11';
+const STORAGE_KEY = 'ng_init_decl_plans_v12';
 
 function normalizePlans(list: ProjectPlan[]): ProjectPlan[] {
   return list.map((p) => withInvestmentEstimateFields(withPaymentPlans(withInitiationDetailFields({
@@ -57,6 +57,7 @@ function getStoredPlans(): ProjectPlan[] {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return normalizePlans(JSON.parse(stored));
+    localStorage.removeItem('ng_init_decl_plans_v11');
     localStorage.removeItem('ng_init_decl_plans_v10');
     localStorage.removeItem('ng_init_decl_plans_v9');
     localStorage.removeItem('ng_init_decl_plans_v8');
@@ -113,7 +114,7 @@ export default function ProjectPlanDeclaration() {
   const [approvalRecords, setApprovalRecords] = useState<ApprovalRecord[]>(getApprovalRecords());
 
   const { columns, resetColumns, toggleVisible, reorderColumns, updateWidth } =
-    useColumnConfig('init-decl-plans-v9', DEFAULT_COLUMNS);
+    useColumnConfig('init-decl-plans-v10', DEFAULT_COLUMNS);
 
   useEffect(() => {
     if (location.state?.success) {

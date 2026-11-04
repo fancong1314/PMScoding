@@ -261,3 +261,18 @@ export function getExamApprovalRecordsByAppId(appId: string): ExamExemptionAppro
 export const exemptionTypes = ['A工期', 'B结算'];
 export const contractTypes = ['施工总承包', '专业分包', '劳务分包', '设备采购', '设计合同', 'EPC总承包'];
 export const contractStatuses = ['执行中', '已完工', '已暂停', '已终止'];
+
+export const amountRanges = [
+  { label: '请选择...', value: '' },
+  { label: '1000万以下', value: '0-1000' },
+  { label: '1000万-3000万', value: '1000-3000' },
+  { label: '3000万-5000万', value: '3000-5000' },
+  { label: '5000万-1亿', value: '5000-10000' },
+  { label: '1亿以上', value: '10000+' },
+];
+
+export const overdueOptions = [
+  { label: '请选择...', value: '' },
+  { label: '是', value: 'yes' },
+  { label: '否', value: 'no' },
+];

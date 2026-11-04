@@ -1,8 +1,7 @@
 ﻿import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { examExemptionContracts, contractTypes, contractStatuses, formatCurrency } from '@/mocks/examExemptionMocks';
-import { amountRanges, overdueOptions } from '@/mocks/contractOverdueMocks';
+import { examExemptionContracts, contractTypes, contractStatuses, formatCurrency, amountRanges, overdueOptions } from '@/mocks/examExemptionMocks';
 
 export default function ExamExemptionContractListPage() {
   const navigate = useNavigate();

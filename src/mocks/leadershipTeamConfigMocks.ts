@@ -238,3 +238,235 @@ export const leadershipRoleStyle: Record<LeadershipRole, string> = {
   副组长: 'bg-sky-50 text-sky-700 border-sky-200',
   组员: 'bg-slate-50 text-slate-600 border-slate-200',
 };
+
+/** 领导小组导入模板表头（一行对应一名成员，同小组多行） */
+export const LEADERSHIP_IMPORT_HEADERS = [
+  '小组名称',
+  '小组职责',
+  '排序',
+  '状态',
+  '成员姓名',
+  '工号',
+  '部门',
+  '角色',
+  '成员职责',
+];
+
+export interface ImportedLeadershipRow {
+  groupName: string;
+  workDuty: string;
+  sortOrder: number;
+  status: LeadershipGroupStatus;
+  name: string;
+  employeeNo: string;
+  department: string;
+  role: LeadershipRole;
+  duty: string;
+}
+
+function downloadCsv(filename: string, headers: string[], rows: string[][]) {
+  const escape = (cell: string) => `"${String(cell ?? '').replace(/"/g, '""')}"`;
+  const csv = `\uFEFF${headers.map(escape).join(',')}\n${rows.map((r) => r.map(escape).join(',')).join('\n')}`;
+  const blob = new Blob([csv], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inQ) {
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (c === '"') {
+        inQ = false;
+      } else {
+        cur += c;
+      }
+    } else if (c === '"') {
+      inQ = true;
+    } else if (c === ',') {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+/** 下载领导小组导入模板（Excel 兼容 CSV） */
+export function exportLeadershipImportTemplate(): void {
+  const samples: string[][] = [
+    ['领导小组', '负责项目重大事项决策与资源协调', '1', '启用', '王建国', 'NG10001', '工程管理部', '组长', '主持领导小组工作'],
+    ['领导小组', '负责项目重大事项决策与资源协调', '1', '启用', '李建国', 'NG10002', '工程管理部', '副组长', '协助组长协调各部门'],
+    ['工程技术组', '负责技术方案论证与现场技术支持', '2', '启用', '张伟明', 'NG10003', '技术中心', '组长', '把关技术方案与设计成果'],
+  ];
+  downloadCsv('领导小组配置导入模板.xls', LEADERSHIP_IMPORT_HEADERS, samples);
+}
+
+/** 解析领导小组导入文件 */
+export function parseLeadershipImportText(text: string): { rows: ImportedLeadershipRow[]; error?: string } {
+  const raw = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = raw.split('\n').filter((l) => l.trim());
+  if (lines.length < 2) {
+    return { rows: [], error: '导入文件无有效数据，请先下载模板填写后再导入' };
+  }
+  const header = parseCsvLine(lines[0]);
+  const idx = (name: string) => header.findIndex((h) => h.replace(/\s/g, '') === name);
+  const col = {
+    groupName: idx('小组名称'),
+    workDuty: idx('小组职责'),
+    sortOrder: idx('排序'),
+    status: idx('状态'),
+    name: idx('成员姓名'),
+    employeeNo: idx('工号'),
+    department: idx('部门'),
+    role: idx('角色'),
+    duty: idx('成员职责'),
+  };
+  if (col.groupName < 0 || col.name < 0 || col.role < 0) {
+    return { rows: [], error: '模板表头不正确，请先下载「模板下载」后按字段填写' };
+  }
+
+  const validRoles = new Set<string>(['组长', '副组长', '组员']);
+  const rows: ImportedLeadershipRow[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cells = parseCsvLine(lines[i]);
+    const groupName = (cells[col.groupName] || '').trim();
+    const name = (col.name >= 0 ? cells[col.name] : '') || '';
+    const employeeNo = (col.employeeNo >= 0 ? cells[col.employeeNo] : '') || '';
+    if (!groupName && !name && !employeeNo) continue;
+    if (!groupName) {
+      return { rows: [], error: `第 ${i + 1} 行缺少小组名称` };
+    }
+    if (!name.trim() && !employeeNo.trim()) {
+      return { rows: [], error: `第 ${i + 1} 行请填写成员姓名或工号` };
+    }
+    const roleRaw = (col.role >= 0 ? cells[col.role] : '组员') || '组员';
+    const role = roleRaw.trim() as LeadershipRole;
+    if (!validRoles.has(role)) {
+      return { rows: [], error: `第 ${i + 1} 行角色「${roleRaw}」无效，仅支持：组长 / 副组长 / 组员` };
+    }
+    const statusRaw = (col.status >= 0 ? cells[col.status] : '启用') || '启用';
+    const status = (statusRaw.trim() === '停用' ? '停用' : '启用') as LeadershipGroupStatus;
+    const sortRaw = col.sortOrder >= 0 ? cells[col.sortOrder] : '';
+    const sortOrder = Number(sortRaw) > 0 ? Number(sortRaw) : 0;
+    rows.push({
+      groupName,
+      workDuty: col.workDuty >= 0 ? (cells[col.workDuty] || '').trim() : '',
+      sortOrder,
+      status,
+      name: name.trim(),
+      employeeNo: employeeNo.trim(),
+      department: col.department >= 0 ? (cells[col.department] || '').trim() : '',
+      role,
+      duty: col.duty >= 0 ? (cells[col.duty] || '').trim() : '',
+    });
+  }
+  if (rows.length === 0) return { rows: [], error: '未解析到可导入的数据行' };
+  return { rows };
+}
+
+/**
+ * 将导入行合并写入本地配置：
+ * - 按小组名称聚合；已存在则更新职责/状态/排序并合并成员
+ * - 成员按工号（或姓名）去重更新
+ */
+export function applyLeadershipImport(rows: ImportedLeadershipRow[]): {
+  groups: LeadershipGroupConfig[];
+  groupCount: number;
+  memberCount: number;
+  error?: string;
+} {
+  const list = load();
+  const byGroup = new Map<string, ImportedLeadershipRow[]>();
+  rows.forEach((r) => {
+    const arr = byGroup.get(r.groupName) || [];
+    arr.push(r);
+    byGroup.set(r.groupName, arr);
+  });
+
+  let groupCount = 0;
+  let memberCount = 0;
+  let nextSort = list.reduce((m, g) => Math.max(m, g.sortOrder), 0) + 1;
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+  for (const [groupName, gRows] of byGroup) {
+    const first = gRows[0];
+    let group = list.find((g) => g.name === groupName);
+    const isNew = !group;
+    if (!group) {
+      group = {
+        id: `ltg_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: groupName,
+        workDuty: first.workDuty || `${groupName}工作职责`,
+        sortOrder: first.sortOrder > 0 ? first.sortOrder : nextSort++,
+        status: first.status,
+        members: [],
+        updater: '管理员',
+        updatedAt: now,
+      };
+      list.push(group);
+      groupCount += 1;
+    } else {
+      if (first.workDuty) group.workDuty = first.workDuty;
+      if (first.sortOrder > 0) group.sortOrder = first.sortOrder;
+      group.status = first.status;
+      group.updatedAt = now;
+      group.updater = '管理员';
+      groupCount += 1;
+    }
+
+    gRows.forEach((row, i) => {
+      const emp =
+        employees.find((e) => row.employeeNo && e.employeeNo === row.employeeNo) ||
+        employees.find((e) => row.name && e.name === row.name);
+      const employeeId = emp?.id || '';
+      const name = emp?.name || row.name;
+      const department = emp?.department || row.department;
+      if (!name) return;
+
+      const existIdx = group!.members.findIndex((m) => {
+        if (employeeId && m.employeeId === employeeId) return true;
+        if (row.employeeNo && emp && m.employeeId === emp.id) return true;
+        return m.name === name && m.role === row.role;
+      });
+      const slot: LeadershipMemberSlot = {
+        id: existIdx >= 0 ? group!.members[existIdx].id : `m_imp_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        employeeId: employeeId || (existIdx >= 0 ? group!.members[existIdx].employeeId : ''),
+        name,
+        department: department || '',
+        role: row.role,
+        duty: row.duty || (existIdx >= 0 ? group!.members[existIdx].duty : `${row.role}职责`),
+      };
+      if (existIdx >= 0) group!.members[existIdx] = slot;
+      else group!.members.push(slot);
+      memberCount += 1;
+    });
+
+    if (!group.members.some((m) => m.role === '组长')) {
+      if (group.members.length > 0) group.members[0] = { ...group.members[0], role: '组长' };
+      else {
+        return {
+          groups: getLeadershipGroups(),
+          groupCount: 0,
+          memberCount: 0,
+          error: `小组「${groupName}」至少需要一名组长，请在模板中补充`,
+        };
+      }
+    }
+  }
+
+  persist(list);
+  return { groups: getLeadershipGroups(), groupCount, memberCount };
+}

@@ -1,4 +1,4 @@
-﻿// 项目档案管理 - Mock数据（含手动上传 / 会议纪要 / 历史归档持久化）
+﻿// 项目档案管理 - Mock数据（含手动上传 / 会议纪要持久化）
 
 export interface ArchiveProject {
   id: string;
@@ -65,7 +65,7 @@ export interface ArchiveTreeNode {
 
 export const MEETING_CONTRACT_ID = 'meeting';
 export const MEETING_SOURCE = '会议纪要';
-export const ARCHIVE_MGMT_STORAGE_KEY = 'pms_archive_mgmt_v1';
+export const ARCHIVE_MGMT_STORAGE_KEY = 'pms_archive_mgmt_v2';
 
 export const archiveProjects: ArchiveProject[] = [
   { id: 'ap-1', approvalNo: 'LX-2024-001', projectName: '炼铁厂高炉营缮工程', projectType: '技改项目', contractCount: 8, attachmentTotal: 186, archivedCount: 152, pendingCount: 34, completeness: 81.7, lastUpdated: '2026-05-28' },
@@ -119,11 +119,11 @@ function meetingAtt(
 
 const seedAttachments: Record<string, ArchiveAttachment[]> = {
   'ap-1': [
-    { id: 'aa-1', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '验收申请表_高炉耐材砌筑_20260315.pdf', docName: '验收申请表', format: 'PDF', size: '2.3 MB', version: 'V3', uploader: '张明远', uploadTime: '2026-03-15 14:22:00', archiveStatus: '已归档', required: true, sourceFunction: '新增验收记录', origin: 'business' },
-    { id: 'aa-2', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '施工质量检查记录_高炉耐材_20260315.pdf', docName: '施工质量检查记录', format: 'PDF', size: '4.8 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 14:25:00', archiveStatus: '已归档', required: true, sourceFunction: '新增验收记录', origin: 'business' },
-    { id: 'aa-3', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '材料合格证_高铝砖_202603.pdf', docName: '材料合格证及检测报告', format: 'PDF', size: '1.5 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 14:30:00', archiveStatus: '已归档', required: true, sourceFunction: '新增验收记录', origin: 'business' },
-    { id: 'aa-4', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '隐蔽工程验收记录_高炉基础_20260320.pdf', docName: '隐蔽工程验收记录', format: 'PDF', size: '3.2 MB', version: 'V1', uploader: '李建国', uploadTime: '2026-03-20 09:15:00', archiveStatus: '已归档', required: true, sourceFunction: '新增验收记录', origin: 'business' },
-    { id: 'aa-5', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '现场照片_高炉砌筑_202603.zip', docName: '现场照片及影像资料', format: 'ZIP', size: '85.6 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 15:00:00', archiveStatus: '未归档', required: false, sourceFunction: '新增验收记录', origin: 'business' },
+    { id: 'aa-1', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '责任保证书_高炉耐材砌筑_20260315.pdf', docName: '安全环保、治安防范责任保证书', format: 'PDF', size: '2.3 MB', version: 'V3', uploader: '张明远', uploadTime: '2026-03-15 14:22:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
+    { id: 'aa-2', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '单位资质_高炉耐材_20260315.pdf', docName: '单位资质', format: 'PDF', size: '4.8 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 14:25:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
+    { id: 'aa-3', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '管理人员资格证书_高炉耐材_202603.pdf', docName: '工程管理人员资格证书', format: 'PDF', size: '1.5 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 14:30:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
+    { id: 'aa-4', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '安全施工方案_高炉耐材_20260320.pdf', docName: '安全施工方案', format: 'PDF', size: '3.2 MB', version: 'V1', uploader: '李建国', uploadTime: '2026-03-20 09:15:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
+    { id: 'aa-5', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '施工组织设计_高炉耐材_202603.pdf', docName: '施工组织设计', format: 'PDF', size: '28.6 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 15:00:00', archiveStatus: '未归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
     { id: 'aa-6', projectId: 'ap-1', contractId: 'c-2', contractNo: 'HT-2024-002', contractName: '转炉设备基础施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '开工报告_转炉设备基础.pdf', docName: '开工报告', format: 'PDF', size: '1.8 MB', version: 'V2', uploader: '周建华', uploadTime: '2026-02-01 08:30:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
     { id: 'aa-7', projectId: 'ap-1', contractId: 'c-2', contractNo: 'HT-2024-002', contractName: '转炉设备基础施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '施工组织设计_转炉基础_202602.pdf', docName: '施工组织设计', format: 'PDF', size: '28.5 MB', version: 'V3', uploader: '周建华', uploadTime: '2026-02-01 08:35:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
     { id: 'aa-8', projectId: 'ap-1', contractId: 'c-2', contractNo: 'HT-2024-002', contractName: '转炉设备基础施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '安全协议_转炉基础_202602.pdf', docName: '安全协议', format: 'PDF', size: '3.1 MB', version: 'V1', uploader: '周建华', uploadTime: '2026-02-01 08:40:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
@@ -131,10 +131,10 @@ const seedAttachments: Record<string, ArchiveAttachment[]> = {
     { id: 'aa-10', projectId: 'ap-1', contractId: 'c-3', contractNo: 'HT-2024-005', contractName: '环保除尘设施土建施工合同', nodePath: '项目合同管理 > 工程款申报 > 项目部审核 > 新增申报', bizCode: 'PAYMENT_DECLARE_CREATE', attachmentName: '工程款申报表_除尘设施_202604.pdf', docName: '工程款申报表', format: 'PDF', size: '1.2 MB', version: 'V2', uploader: '冯志明', uploadTime: '2026-04-10 10:00:00', archiveStatus: '已归档', required: true, sourceFunction: '新增申报', origin: 'business' },
     { id: 'aa-11', projectId: 'ap-1', contractId: 'c-3', contractNo: 'HT-2024-005', contractName: '环保除尘设施土建施工合同', nodePath: '项目合同管理 > 工程款申报 > 项目部审核 > 新增申报', bizCode: 'PAYMENT_DECLARE_CREATE', attachmentName: '工程量清单_除尘设施_202604.xlsx', docName: '工程量清单', format: 'XLSX', size: '0.8 MB', version: 'V1', uploader: '冯志明', uploadTime: '2026-04-10 10:05:00', archiveStatus: '已归档', required: true, sourceFunction: '新增申报', origin: 'business' },
     { id: 'aa-12', projectId: 'ap-1', contractId: 'c-3', contractNo: 'HT-2024-005', contractName: '环保除尘设施土建施工合同', nodePath: '项目合同管理 > 工程款申报 > 项目部审核 > 新增申报', bizCode: 'PAYMENT_DECLARE_CREATE', attachmentName: '发票扫描件_除尘设施_202604.pdf', docName: '发票扫描件', format: 'PDF', size: '3.5 MB', version: 'V1', uploader: '冯志明', uploadTime: '2026-04-10 10:10:00', archiveStatus: '已归档', required: true, sourceFunction: '新增申报', origin: 'business' },
-    { id: 'aa-13', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 新增超期申请', bizCode: 'OVERDUE_APPLY_CREATE', attachmentName: '超期原因说明书_高炉耐材_202605.pdf', docName: '超期原因说明书', format: 'PDF', size: '1.1 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-10 16:00:00', archiveStatus: '已归档', required: true, sourceFunction: '新增超期申请', origin: 'business' },
-    { id: 'aa-14', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 新增超期申请', bizCode: 'OVERDUE_APPLY_CREATE', attachmentName: '施工进度对比表_高炉耐材_202605.xlsx', docName: '施工进度对比表', format: 'XLSX', size: '0.5 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-10 16:05:00', archiveStatus: '已归档', required: true, sourceFunction: '新增超期申请', origin: 'business' },
-    { id: 'aa-15', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 新增超期申请', bizCode: 'OVERDUE_APPLY_CREATE', attachmentName: '监理单位意见书_202605.pdf', docName: '监理单位意见书', format: 'PDF', size: '0.6 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-12 09:00:00', archiveStatus: '未归档', required: false, sourceFunction: '新增超期申请', origin: 'business' },
-    { id: 'aa-m1', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', bizCode: 'ACCEPTANCE_RECORD_CREATE', attachmentName: '补充_隐蔽影像_202604.zip', docName: '现场照片及影像资料', format: 'ZIP', size: '42.0 MB', version: 'V1', uploader: '档案员王敏', uploadTime: '2026-04-18 11:20:00', archiveStatus: '已归档', required: false, sourceFunction: '新增验收记录', origin: 'manual' },
+    { id: 'aa-13', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 延期 > 延期申请', bizCode: 'EXEC_DELAY_APPLY', attachmentName: '延期申请表_高炉耐材_202605.pdf', docName: '延期申请表', format: 'PDF', size: '1.1 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-10 16:00:00', archiveStatus: '已归档', required: true, sourceFunction: '延期申请', origin: 'business' },
+    { id: 'aa-14', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 延期 > 延期申请', bizCode: 'EXEC_DELAY_APPLY', attachmentName: '施工进度对比表_高炉耐材_202605.xlsx', docName: '施工进度对比表', format: 'XLSX', size: '0.5 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-10 16:05:00', archiveStatus: '已归档', required: true, sourceFunction: '延期申请', origin: 'business' },
+    { id: 'aa-15', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 延期 > 延期申请', bizCode: 'EXEC_DELAY_APPLY', attachmentName: '监理单位意见书_202605.pdf', docName: '监理单位意见书', format: 'PDF', size: '0.6 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-05-12 09:00:00', archiveStatus: '未归档', required: false, sourceFunction: '延期申请', origin: 'business' },
+    { id: 'aa-m1', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '补充_项目组织机构图_202604.pdf', docName: '项目组织机构图', format: 'PDF', size: '1.2 MB', version: 'V1', uploader: '档案员王敏', uploadTime: '2026-04-18 11:20:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'manual' },
     meetingAtt('aa-meet-1', 'ap-1', '会议录音', '高炉营缮_开工协调会_20260210.mp3', 'MP3', '86.2 MB', '张明远', '2026-02-10 17:30:00', '已归档', false, 'V1'),
     meetingAtt('aa-meet-2', 'ap-1', '会议纪要文本', '高炉营缮_开工协调会议纪要_20260210.docx', 'DOCX', '0.4 MB', '张明远', '2026-02-10 18:00:00', '已归档', true, 'V2'),
     meetingAtt('aa-meet-3', 'ap-1', '会议签到表', '开工协调会签到表_20260210.pdf', 'PDF', '0.3 MB', '李建国', '2026-02-10 17:00:00', '已归档', false),
@@ -165,9 +165,9 @@ const seedAttachments: Record<string, ArchiveAttachment[]> = {
 
 const seedVersionHistories: Record<string, VersionRecord[]> = {
   'aa-1': [
-    { id: 'v-1', attachmentId: 'aa-1', versionNo: 'V3', fileName: '验收申请表_高炉耐材砌筑_20260315.pdf', fileSize: '2.3 MB', uploader: '张明远', uploadTime: '2026-03-15 14:22:00' },
-    { id: 'v-2', attachmentId: 'aa-1', versionNo: 'V2', fileName: '验收申请表_高炉耐材砌筑_20260228.pdf', fileSize: '2.1 MB', uploader: '张明远', uploadTime: '2026-02-28 10:15:00' },
-    { id: 'v-3', attachmentId: 'aa-1', versionNo: 'V1', fileName: '验收申请表_高炉耐材砌筑_20260201.pdf', fileSize: '1.8 MB', uploader: '李建国', uploadTime: '2026-02-01 16:30:00' },
+    { id: 'v-1', attachmentId: 'aa-1', versionNo: 'V3', fileName: '责任保证书_高炉耐材砌筑_20260315.pdf', fileSize: '2.3 MB', uploader: '张明远', uploadTime: '2026-03-15 14:22:00' },
+    { id: 'v-2', attachmentId: 'aa-1', versionNo: 'V2', fileName: '责任保证书_高炉耐材砌筑_20260228.pdf', fileSize: '2.1 MB', uploader: '张明远', uploadTime: '2026-02-28 10:15:00' },
+    { id: 'v-3', attachmentId: 'aa-1', versionNo: 'V1', fileName: '责任保证书_高炉耐材砌筑_20260201.pdf', fileSize: '1.8 MB', uploader: '李建国', uploadTime: '2026-02-01 16:30:00' },
   ],
   'aa-6': [
     { id: 'v-4', attachmentId: 'aa-6', versionNo: 'V2', fileName: '开工报告_转炉设备基础_20260301.pdf', fileSize: '1.8 MB', uploader: '周建华', uploadTime: '2026-03-01 08:30:00' },
@@ -190,16 +190,16 @@ const seedVersionHistories: Record<string, VersionRecord[]> = {
 
 export const missingDocs: Record<string, MissingDoc[]> = {
   'ap-1': [
-    { nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', docName: '设备开箱检验记录' },
+    { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '分部分项工程表' },
     { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '开工报告（合同HT-2024-003）' },
-    { nodePath: '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 新增超期申请', docName: '相关证明材料' },
+    { nodePath: '项目合同管理 > 合同执行管理 > 延期 > 延期申请', docName: '相关证明材料' },
   ],
   'ap-2': [
     { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '资质证书（合同HT-2025-003）' },
     { nodePath: '项目合同管理 > 工程款申报 > 项目部审核 > 新增申报', docName: '竣工验收报告' },
   ],
   'ap-3': [
-    { nodePath: '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', docName: '隐蔽工程验收记录' },
+    { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '施工计划' },
     { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '安全协议（合同HT-2025-004）' },
   ],
 };
@@ -222,6 +222,7 @@ export function loadArchiveMgmtStore(): ArchiveMgmtStore {
   if (memoryStore) return memoryStore;
   if (typeof localStorage !== 'undefined') {
     try {
+      localStorage.removeItem('pms_archive_mgmt_v1');
       const raw = localStorage.getItem(ARCHIVE_MGMT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as ArchiveMgmtStore;
@@ -292,27 +293,6 @@ export function getVersionHistory(attachmentId: string): VersionRecord[] {
 
 export function getMissingDocs(projectId: string): MissingDoc[] {
   return missingDocs[projectId] || [];
-}
-
-/** 全库已归档历史文档（跨项目） */
-export function getAllArchivedHistoryDocs(): (ArchiveAttachment & { projectName: string; approvalNo: string; projectType: string })[] {
-  const store = loadArchiveMgmtStore();
-  const rows: (ArchiveAttachment & { projectName: string; approvalNo: string; projectType: string })[] = [];
-  Object.keys(store.attachments).forEach((pid) => {
-    const project = getArchiveProjectById(pid);
-    if (!project) return;
-    (store.attachments[pid] || [])
-      .filter((a) => a.archiveStatus === '已归档')
-      .forEach((a) => {
-        rows.push({
-          ...a,
-          projectName: project.projectName,
-          approvalNo: project.approvalNo,
-          projectType: project.projectType,
-        });
-      });
-  });
-  return rows.sort((a, b) => b.uploadTime.localeCompare(a.uploadTime));
 }
 
 export function buildArchiveTree(projectId: string): ArchiveTreeNode[] {

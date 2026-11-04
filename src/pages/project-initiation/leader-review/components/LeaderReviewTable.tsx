@@ -26,7 +26,7 @@ const COLS: { id: string; label: string; width: number; sortable?: boolean }[] =
   { id: 'projectCategory', label: '项目类型', width: 120 },
   { id: 'applicant', label: '申报人', width: 90 },
   { id: 'businessUnit', label: '项目提报单位', width: 120 },
-  { id: 'budget', label: '立项总概算（万元）', width: 140, sortable: true },
+  { id: 'budget', label: '立项申报金额（万元）', width: 140, sortable: true },
   { id: 'benefit', label: '效益（万元）', width: 110, sortable: true },
   { id: 'startDate', label: '计划开工时间', width: 120 },
   { id: 'endDate', label: '计划完工时间', width: 120 },

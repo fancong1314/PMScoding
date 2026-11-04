@@ -54,7 +54,7 @@ const PATH_TYPE_MAP: Record<string, ProjectMajorType> = {
   '/project-initiation/declaration/form/minor': '零固',
 };
 
-const STORAGE_KEY = 'ng_init_decl_plans_v11';
+const STORAGE_KEY = 'ng_init_decl_plans_v12';
 const nextPlanYear = String(new Date().getFullYear() + 1);
 
 function normalizePlan(p: ProjectPlan): ProjectPlan {
@@ -68,8 +68,9 @@ function normalizePlan(p: ProjectPlan): ProjectPlan {
 function getStoredPlans(): ProjectPlan[] {
   try {
     const s = localStorage.getItem(STORAGE_KEY);
-    const list: ProjectPlan[] = s ? JSON.parse(s) : projectPlans;
-    return list.map(normalizePlan);
+    if (s) return (JSON.parse(s) as ProjectPlan[]).map(normalizePlan);
+    localStorage.removeItem('ng_init_decl_plans_v11');
+    return projectPlans.map(normalizePlan);
   } catch {
     return projectPlans.map(normalizePlan);
   }
@@ -133,6 +134,7 @@ const emptyForm: Partial<ProjectPlan> = {
   involvedStages: [],
   isInPlanProject: '否',
   needApprovalPermit: '否',
+  hasHeadquarters: '否',
   annualPlanNo: '',
   annualPlanId: '',
   implementUnit: '',
@@ -296,6 +298,9 @@ export default function DeclarationFormPage() {
     if (!form.planName?.trim()) e.planName = '请输入项目名称';
     if (form.needApprovalPermit !== '是' && form.needApprovalPermit !== '否') {
       e.needApprovalPermit = '请选择是否报批报建';
+    }
+    if (form.hasHeadquarters !== '是' && form.hasHeadquarters !== '否') {
+      e.hasHeadquarters = '请选择是否成立指挥部';
     }
     Object.assign(e, validateCostEstimate(form));
     if (!form.projectManager) e.projectManager = '请选择项目负责人';

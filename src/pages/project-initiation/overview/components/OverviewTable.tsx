@@ -161,7 +161,7 @@ export default function OverviewTable({
               <th className={`${thCls} text-left`} style={{ backgroundColor: hBg }}>项目类型</th>
               <th className={`${thCls} text-left`} style={{ backgroundColor: hBg }}>立项日期</th>
               <th className={`${thCls} text-right`} style={{ backgroundColor: hBg }}>
-                立项总概算（万元）
+                立项申报金额（万元）
                 <InfoTip text="增补后的项目金额" />
               </th>
               <th className={`${thCls} text-right`} style={{ backgroundColor: hBg }}>

@@ -1,6 +1,61 @@
-﻿import { useNavigate, useSearchParams } from 'react-router-dom';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { getStopResumeById, getContractById } from '@/mocks/contractExecutionMocks';
+import { FormSection, FormViewBlock, FormViewItem } from '@/components/feature/FormLayout';
+import AttachmentUploadSection, {
+  type AttachmentUploadMap,
+} from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import { getStopResumeApplyAttachmentConfigs } from '@/mocks/archiveConfigMocks';
+import { getStopResumeById, getStopResumeApplies } from '@/mocks/contractExecutionMocks';
+
+const sections = [
+  { key: 'basic', label: '基础信息' },
+  { key: 'attach', label: '附件上传' },
+  { key: 'flow', label: '审批记录' },
+];
+
+function statusBadgeClass(status?: string) {
+  if (status === '已通过') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  if (status === '已退回') return 'bg-red-50 text-red-700 border-red-200';
+  if (status === '审批中') return 'bg-amber-50 text-amber-700 border-amber-200';
+  if (status === '暂存') return 'bg-slate-50 text-slate-600 border-slate-200';
+  return 'bg-slate-50 text-slate-600 border-slate-200';
+}
+
+function typeBadgeClass(type?: string) {
+  if (type === '合同停工') return 'bg-orange-50 text-orange-700 border-orange-200';
+  if (type === '合同复工') return 'bg-sky-50 text-sky-700 border-sky-200';
+  return 'bg-slate-50 text-slate-600 border-slate-200';
+}
+
+function approvalNodeStyle(status: string) {
+  if (status === '已退回') {
+    return {
+      dot: 'bg-red-500',
+      line: 'bg-red-200',
+      badge: 'bg-red-50 text-red-700 border-red-100',
+    };
+  }
+  if (status === '待审批') {
+    return {
+      dot: 'bg-amber-400',
+      line: 'bg-slate-200',
+      badge: 'bg-amber-50 text-amber-700 border-amber-100',
+    };
+  }
+  return {
+    dot: 'bg-emerald-500',
+    line: 'bg-emerald-200',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+  };
+}
+
+function resolveApply(id: string, contractId: string) {
+  const direct = getStopResumeById(id);
+  if (direct) return direct;
+  if (!contractId) return undefined;
+  return getStopResumeApplies(contractId).find((a) => a.id === id);
+}
 
 export default function StopResumeDetailPage() {
   const navigate = useNavigate();
@@ -8,83 +63,219 @@ export default function StopResumeDetailPage() {
   const id = urlParams.get('id') || '';
   const contractId = urlParams.get('contractId') || '';
 
-  const apply = getStopResumeById(id);
-  const contract = getContractById(contractId);
+  const apply = resolveApply(id, contractId);
+  const backPath = `/project-contract/execution/list?contractId=${contractId}`;
+
+  const attachConfigs = useMemo(() => getStopResumeApplyAttachmentConfigs(), []);
+  const attachRef = useRef<HTMLDivElement | null>(null);
+  const [activeSection, setActiveSection] = useState('basic');
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const uploads = useMemo<AttachmentUploadMap>(() => {
+    const map: AttachmentUploadMap = {};
+    attachConfigs.forEach((cfg, idx) => {
+      const names = apply?.attachments?.[cfg.id] || [];
+      map[cfg.id] = names.map((name, i) => ({
+        id: `${cfg.id}-${i}`,
+        name,
+        size: 180000 + idx * 12000 + i * 8000,
+      }));
+    });
+    return map;
+  }, [apply?.attachments, attachConfigs]);
+
+  const scrollToSection = (key: string) => {
+    setActiveSection(key);
+    const el = sectionRefs.current[key];
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.getAttribute('data-section') || '');
+          }
+        });
+      },
+      { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+    );
+    sections.forEach((s) => {
+      const el = sectionRefs.current[s.key];
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const applyTime = apply
+    ? `${apply.createDate}${apply.createTime ? ` ${apply.createTime.slice(0, 5)}` : ''}`
+    : '—';
 
   return (
     <Layout>
-      <div className="bg-white rounded-lg border border-slate-200 p-5">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-lg font-semibold text-slate-800">停复工申报详情</h1>
-          <button onClick={() => navigate(`/project-contract/execution/list?contractId=${contractId}`)} className="px-3 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-arrow-left-line" /></div>返回
-          </button>
+      <div className="flex gap-5 pb-8">
+        <div className="w-44 flex-shrink-0">
+          <div className="sticky top-20 bg-white rounded-lg border border-steel-200 p-3">
+            <div className="text-xs font-semibold text-steel-500 mb-2 tracking-wider">页面导航</div>
+            <nav className="space-y-1">
+              {sections.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => scrollToSection(s.key)}
+                  className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors cursor-pointer ${
+                    activeSection === s.key
+                      ? 'bg-emerald-50 text-emerald-700 font-medium'
+                      : 'text-steel-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </nav>
+          </div>
         </div>
 
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1 h-4 rounded-full bg-emerald-500" />
-            <span className="text-sm font-semibold text-slate-800">基础信息</span>
+        <div className="flex-1 min-w-0 bg-white rounded-lg border border-steel-200 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-steel-100">
+            <h1 className="text-base font-semibold text-steel-900">停复工申请详情</h1>
+            <button
+              type="button"
+              onClick={() => navigate(backPath)}
+              className="px-3 py-1.5 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <i className="ri-arrow-left-line" />
+              返回列表
+            </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">异动编号</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.changeNo || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">立项号</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.approvalNo || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">合同编号</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.contractNo || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">合同名称</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.contractName || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">异动类型</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.type || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">异动状态</span><span className="flex-1 px-3 py-1.5 text-sm font-medium text-slate-800">{apply?.status || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">合同异动日期</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.date || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">文件数量</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.fileCount ?? '--'}</span></div>
+
+          <div className="p-5 space-y-5">
+            <div
+              ref={(el) => {
+                sectionRefs.current.basic = el;
+              }}
+              data-section="basic"
+            >
+              <FormViewBlock title="基础信息">
+                <FormViewItem label="申请单号" value={apply?.applyNo} />
+                <FormViewItem label="立项号" value={apply?.approvalNo} />
+                <FormViewItem label="合同编号" value={apply?.contractNo} />
+                <FormViewItem label="合同名称" value={apply?.contractName} fullWidth />
+                <FormViewItem
+                  label="申请类型"
+                  value={
+                    apply?.type ? (
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded text-xs font-medium border ${typeBadgeClass(apply.type)}`}
+                      >
+                        {apply.type}
+                      </span>
+                    ) : (
+                      '—'
+                    )
+                  }
+                />
+                <FormViewItem label="申请人" value={apply?.applicant} />
+                <FormViewItem label="申请时间" value={applyTime} />
+                <FormViewItem
+                  label="审核状态"
+                  value={
+                    apply?.status ? (
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium border ${statusBadgeClass(apply.status)}`}
+                      >
+                        {apply.status}
+                      </span>
+                    ) : (
+                      '—'
+                    )
+                  }
+                />
+                <FormViewItem label="申请原因" value={apply?.reason} multiline fullWidth />
+                <FormViewItem label="说明" value={apply?.description} multiline fullWidth />
+              </FormViewBlock>
             </div>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">是否免除考核</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.exemptAssessment || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">创建人</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.creator || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">修改人</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.modifier || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">创建日期</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.createDate || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24">修改日期</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.modifyDate || '--'}</span></div>
+
+            <div
+              ref={(el) => {
+                sectionRefs.current.attach = el;
+              }}
+              data-section="attach"
+            >
+              <AttachmentUploadSection
+                majorType="施工"
+                uploads={uploads}
+                onChange={() => undefined}
+                sectionRef={(el) => {
+                  attachRef.current = el;
+                }}
+                readonly
+                configs={attachConfigs}
+                sourceLabel="依据项目档案配置 · 合同执行管理 · 停复工申请"
+              />
             </div>
-            <div className="col-span-2 flex items-start gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24 mt-1">异动原因</span><span className="flex-1 px-3 py-2 text-sm text-slate-800 bg-slate-50 rounded">{apply?.reason || '--'}</span></div>
-            <div className="col-span-2 flex items-start gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-24 mt-1">异动说明</span><span className="flex-1 px-3 py-2 text-sm text-slate-800 bg-slate-50 rounded">{apply?.description || '--'}</span></div>
-          </div>
-        </div>
 
-        {/* Approval Records */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1 h-4 rounded-full bg-amber-500" />
-            <span className="text-sm font-semibold text-slate-800">申报流程记录</span>
+            <div
+              ref={(el) => {
+                sectionRefs.current.flow = el;
+              }}
+              data-section="flow"
+            >
+              <FormSection
+                title="审批记录"
+                icon="ri-flow-chart"
+                iconColor="text-emerald-500"
+                subtitle="停复工审批流转轨迹"
+              >
+                {(apply?.approvalRecords || []).length === 0 ? (
+                  <p className="text-sm text-steel-400 text-center py-6">暂无审批记录</p>
+                ) : (
+                  <div className="pl-2">
+                    {(apply?.approvalRecords || []).map((rec, idx) => {
+                      const style = approvalNodeStyle(rec.status);
+                      const isLast = idx === (apply?.approvalRecords.length || 0) - 1;
+                      const timeText =
+                        rec.date && rec.time
+                          ? `${rec.date} ${rec.time}`
+                          : rec.date || '—';
+                      const comment = rec.opinion || rec.content;
+                      return (
+                        <div key={rec.id} className="flex gap-3">
+                          <div className="flex flex-col items-center w-4 shrink-0">
+                            <div className={`w-3 h-3 rounded-full mt-1.5 ${style.dot}`} />
+                            {!isLast && <div className={`w-0.5 flex-1 my-1 ${style.line}`} />}
+                          </div>
+                          <div className={`flex-1 min-w-0 ${isLast ? 'pb-0' : 'pb-5'}`}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-steel-800">
+                                {rec.action || rec.stage}
+                              </span>
+                              <span className={`px-1.5 py-0.5 text-[10px] rounded border ${style.badge}`}>
+                                {rec.status || rec.stage}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-steel-500">
+                              <i className="ri-time-line mr-1" />
+                              {timeText}
+                              <span className="mx-1.5 text-steel-300">|</span>
+                              <i className="ri-user-line mr-1" />
+                              {rec.operator || '—'}
+                            </p>
+                            {comment && rec.status !== '待审批' && (
+                              <div className="mt-2 text-xs text-steel-600 bg-slate-50 rounded-lg px-3 py-2 border border-steel-100">
+                                {comment}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </FormSection>
+            </div>
           </div>
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50">
-                <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                  <th className="px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap">阶段</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap">操作</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap">操作人</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap">操作时间</th>
-                  <th className="px-3 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap">审核意见</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(apply?.approvalRecords || []).map((rec) => (
-                  <tr key={rec.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td className="px-3 py-2 text-sm text-slate-700 whitespace-nowrap">{rec.stage}</td>
-                    <td className="px-3 py-2 text-sm text-slate-700 whitespace-nowrap">{rec.action}</td>
-                    <td className="px-3 py-2 text-sm text-slate-700 whitespace-nowrap">{rec.operator}</td>
-                    <td className="px-3 py-2 text-sm text-slate-700 whitespace-nowrap">{rec.date} {rec.time}</td>
-                    <td className="px-3 py-2 text-sm text-slate-700">{rec.opinion || '--'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-center gap-3 pt-4 border-t border-slate-200">
-          <button onClick={() => navigate(`/project-contract/execution/list?contractId=${contractId}`)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-arrow-go-back-line" /></div>返回
-          </button>
         </div>
       </div>
     </Layout>

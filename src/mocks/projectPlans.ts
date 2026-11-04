@@ -266,6 +266,8 @@ export interface ProjectPlan {
   isInPlanProject?: '是' | '否';
   /** 是否报批报建（立项申请各类型必填） */
   needApprovalPermit?: '是' | '否';
+  /** 是否成立指挥部（立项申请各类型必填） */
+  hasHeadquarters?: '是' | '否';
   /** 关联年度计划号（计划内项目时必填） */
   annualPlanNo?: string;
   /** 关联年度计划 ID */
@@ -366,6 +368,12 @@ export function withInitiationDetailFields(plan: ProjectPlan): ProjectPlan {
         : major === '零固'
           ? (seed % 3 === 0 ? '是' : '否')
           : (seed % 4 === 0 ? '否' : '是'),
+    hasHeadquarters:
+      p.hasHeadquarters === '是' || p.hasHeadquarters === '否'
+        ? p.hasHeadquarters
+        : major === '新建' || major === '技改'
+          ? (seed % 3 === 0 ? '是' : '否')
+          : (seed % 5 === 0 ? '是' : '否'),
   });
   if (major === '营缮') {
     const seed = Number(plan.id) || 0;
@@ -479,7 +487,7 @@ export function withInitiationDetailFields(plan: ProjectPlan): ProjectPlan {
     ),
     costAnalysis: filled(
       plan.costAnalysis,
-      `立项总概算约 ${plan.budgetAmount || 0} 万元，含建安、设备及其他费用。`
+      `立项申报金额约 ${plan.budgetAmount || 0} 万元，含建安、设备及其他费用。`
     ),
     researchPersons:
       plan.researchPersons && plan.researchPersons.length > 0

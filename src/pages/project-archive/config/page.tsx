@@ -43,9 +43,9 @@ export default function ArchiveConfigPage() {
   const store = useMemo(() => loadArchiveConfigStore(), [tick]);
   const allNodes = store.nodes;
 
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>('n-1-5-1-2-1');
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>('n-1-4-1-1');
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
-    new Set(['n-1', 'n-1-5', 'n-1-5-1', 'n-1-5-1-2', 'n-1-4', 'n-1-4-1', 'n-1-5-4', 'n-1-5-4-1', 'n-plan', 'n-init', 'n-sporadic']),
+    new Set(['n-1', 'n-1-4', 'n-1-4-1', 'n-1-6', 'n-1-6-1', 'n-plan', 'n-init', 'n-sporadic']),
   );
   const [searchText, setSearchText] = useState('');
   const [activeTab, setActiveTab] = useState<'general' | 'condition'>('general');

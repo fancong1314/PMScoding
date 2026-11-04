@@ -1,4 +1,5 @@
 ﻿import { estimateProjects } from './estimateManagementMocks';
+import { initiationOverviewRecords } from './initiationOverviewMocks';
 
 export interface ProjectForRequirement {
   id: string;
@@ -6,6 +7,8 @@ export interface ProjectForRequirement {
   planNo: string;
   name: string;
   description: string;
+  /** 项目大类：新建/技改/营缮/零固 */
+  majorType: string;
   projectType: string;
   budgetAmount: number;
   preBudgetAmount: number;
@@ -20,6 +23,11 @@ export interface ProjectForRequirement {
   ownerUnit: string;
   implementUnit: string;
   projectManager: string;
+  projectManagerPhone: string;
+  startDate: string;
+  endDate: string;
+  /** 关联项目总览详情 id，用于名称跳转 */
+  overviewId: string;
   isEnvAssessment: boolean;
 }
 
@@ -49,6 +57,15 @@ export interface OccupationDetail {
   parentId: string | null;
 }
 
+/** 需求金额分项（图1费用表） */
+export interface DemandFeeLine {
+  feeType: string;
+  actualAmount: number;
+  occupiedAmount: number;
+  availableAmount: number;
+  budgetAmount: number;
+}
+
 export interface EngineeringDemand {
   id: string;
   projectId: string;
@@ -61,11 +78,32 @@ export interface EngineeringDemand {
   purchaseCategory: string;
   demandDept: string;
   purchaseMethod: string;
+  /** 报价方式 */
+  quotationMethod: string;
+  /** 计划招标时间 */
+  planBidDate: string;
+  /** 是否推荐供应商 */
+  recommendSupplier: boolean;
+  /** 推荐供应商名称 */
+  supplierName: string;
+  /** 推荐供应商 SAP 编号 */
+  supplierSapNo: string;
+  /** 情况说明 */
+  situationDesc: string;
+  remark: string;
+  /** 申请人 */
+  applicant: string;
+  /** 申请时间 */
+  applyTime: string;
+  /** 需求金额分项 */
+  feeLines: DemandFeeLine[];
   hasMaterial: boolean;
   demandAmount: number;
   planAmount: number;
   materialAmount: number;
+  /** @deprecated 使用 situationDesc */
   demandReason: string;
+  /** @deprecated 使用 applicant */
   handler: string;
   isMainContract: boolean;
   status: '新建' | '审批中' | '已通过' | '已驳回' | '已撤回' | '已撤销';
@@ -109,17 +147,40 @@ export interface ApprovalRecord {
   status: '已通过' | '已驳回' | '待审批' | '已撤销';
 }
 
-export const demandTypes = ['工程设备', '信息化', '工程建设', '技术服务', '环境提升'];
+export const demandTypes = ['建筑', '安装', '设备', '信息化', '技术服务', '环境提升'];
 export const demandTypeLevel2Map: Record<string, string[]> = {
-  '工程建设': ['A建筑', 'B安装', 'E总承包(EPC)', 'F勘察', 'L设计', 'LEP', 'X技术集成', 'Y绿化'],
+  工程建设: ['A建筑', 'B安装', 'E总承包(EPC)', 'F勘察', 'L设计', 'LEP', 'X技术集成', 'Y绿化'],
 };
-export const purchaseCategories = ['设备采购', '材料采购', '工程服务', '技术服务', '设计服务', '监理服务', '咨询评估', '其他'];
-export const demandDepts = ['工程管理部', '设备管理部', '安全环保部', '基建部', '技术中心', '能源环保部', '信息化部', '采购部'];
-export const purchaseMethods = ['公开招标', '邀请招标', '竞争性谈判', '竞争性磋商', '询价', '单一来源', '保供大宗长协'];
+export const purchaseCategories = ['工程', '设备', '材料', '服务', '其他'];
+export const demandDepts = ['信息部', '工程管理部', '设备管理部', '安全环保部', '基建部', '技术中心', '能源环保部', '采购部'];
+export const purchaseMethods = ['公开招标', '邀请招标', '竞争性谈判', '竞争性磋商', '询价', '单一来源'];
+export const quotationMethods = ['综合单价', '费率', 'EMC', '总价承包'] as const;
+export const recommendSuppliers = [
+  { name: '江苏金恒', sapNo: 'SAP10001' },
+  { name: '中国五冶', sapNo: 'SAP10002' },
+  { name: '中冶京诚', sapNo: 'SAP10003' },
+  { name: '中冶南方', sapNo: 'SAP10004' },
+  { name: '中冶武汉冶建', sapNo: 'SAP10005' },
+];
+export const DEMAND_FEE_TYPES = ['建筑施工费', '设计费', '设备费', '其他费用'] as const;
 export const contractMethods = ['总包', '分包', '单项承包', '联合体承包', 'EPC总承包', '设计施工总承包'];
 export const units = ['吨', '立方米', '米', '平方米', '台', '套', '个', '项', '公里', '公斤'];
 export const usageUnits = ['炼铁事业部', '炼钢事业部', '轧钢事业部', '能源环保部', '设备部', '安全能环部', '技术中心', '基建部'];
 export const handlers = ['张明远', '李建国', '王志强', '赵卫东', '陈建华', '刘伟', '孙伟', '周洋'];
+
+export function generateDemandFeeLines(seed = 0): DemandFeeLine[] {
+  return DEMAND_FEE_TYPES.map((feeType, i) => {
+    const actual = [860000, 520000, 1240000, 180000][i] + seed * 1000;
+    const occupied = Math.floor(actual * (0.35 + (i % 3) * 0.1));
+    const available = Math.max(0, actual - occupied);
+    const budget = i === 0 ? Math.floor(available * 0.6) : i === 3 ? 0 : Math.floor(available * 0.45);
+    return { feeType, actualAmount: actual, occupiedAmount: occupied, availableAmount: available, budgetAmount: budget };
+  });
+}
+
+export function calcDemandAmountTotal(lines: DemandFeeLine[]): number {
+  return lines.reduce((s, l) => s + (Number(l.budgetAmount) || 0), 0);
+}
 
 function generateDemandDetails(): DemandDetail[] {
   const descs = [
@@ -230,44 +291,74 @@ function generateApprovalRecordsPending(): ApprovalRecord[] {
 
 const statusPool: Array<'新建' | '审批中' | '已通过' | '已驳回' | '已撤回' | '已撤销'> = ['新建', '审批中', '已通过', '已驳回', '已撤回', '新建', '已通过', '新建', '审批中', '已通过', '新建', '已驳回', '已通过', '新建', '审批中'];
 
-const demandNames = [
+/** 需求名称关键词（用户填写部分，≤20 字）；完整名称 = 项目名称 + 关键词 */
+const demandNameKeywords = [
   '高炉本体耐材砌筑施工', '转炉设备基础及钢结构', '轧机主传动装置安装', '自动化控制系统编程调试', '原料场智能化设备采购',
   '环保除尘设施土建施工', '余热发电锅炉安装', '污水处理厂设备采购及安装', '配电室高低压设备更新', '办公楼信息化基础设施建设',
   '厂区道路硬化及管网改造', '安全防护设施完善升级', '仓储物流中心建设工程', '环保监测站房建设', '消防系统升级改造',
 ];
 
-export const requirementProjects: ProjectForRequirement[] = estimateProjects.map((p) => ({
-  id: p.id,
-  approvalNo: p.approvalNo,
-  planNo: p.planNo,
-  name: p.name,
-  description: p.description,
-  projectType: p.projectType,
-  budgetAmount: p.budgetAmount,
-  preBudgetAmount: p.preBudgetAmount,
-  actualBudgetAmount: p.actualBudgetAmount,
-  originalContractAmount: p.originalContractAmount,
-  revisedContractAmount: p.revisedContractAmount,
-  completedAmount: p.completedAmount,
-  settledAmount: p.settledAmount,
-  accountedAmount: p.accountedAmount,
-  fixedAmount: p.fixedAmount,
-  approvalDate: p.approvalDate,
-  ownerUnit: p.ownerUnit,
-  implementUnit: p.implementUnit,
-  projectManager: p.projectManager,
-  isEnvAssessment: p.isEnvAssessment,
-}));
+export function buildDemandFullName(projectName: string, keyword: string): string {
+  return `${projectName || ''}${keyword || ''}`;
+}
+
+/** 从完整需求名称中剥离项目名前缀，得到用户填写的关键词 */
+export function extractDemandNameKeyword(fullName: string, projectName: string): string {
+  if (!fullName) return '';
+  if (projectName && fullName.startsWith(projectName)) {
+    return fullName.slice(projectName.length);
+  }
+  return fullName;
+}
+
+/** 列表展示对齐项目总览字段；id 仍用概算项目 id，保证需求清单关联不断 */
+export const requirementProjects: ProjectForRequirement[] = estimateProjects.map((p, i) => {
+  const ov = initiationOverviewRecords[i % initiationOverviewRecords.length];
+  const typeLabel = ov.projectType.includes('-')
+    ? ov.projectType.split('-').slice(1).join('-')
+    : ov.projectType;
+  return {
+    id: p.id,
+    approvalNo: ov.approvalNo,
+    planNo: ov.annualPlanNo || p.planNo,
+    name: ov.projectName,
+    description: p.description,
+    majorType: ov.projectMajorType || p.majorType,
+    projectType: typeLabel || p.projectType.replace(/^[A-F]/, ''),
+    budgetAmount: Math.round(ov.budgetAmount * 10000),
+    preBudgetAmount: p.preBudgetAmount,
+    actualBudgetAmount: Math.round(ov.actualAmount * 10000),
+    originalContractAmount: Math.round(ov.actualAmount * 10000),
+    revisedContractAmount: p.revisedContractAmount,
+    completedAmount: p.completedAmount,
+    settledAmount: p.settledAmount,
+    accountedAmount: p.accountedAmount,
+    fixedAmount: p.fixedAmount,
+    approvalDate: ov.approvalDate,
+    ownerUnit: ov.businessUnit,
+    implementUnit: p.implementUnit,
+    projectManager: ov.projectManager,
+    projectManagerPhone: ov.projectManagerPhone,
+    startDate: ov.startDate,
+    endDate: ov.endDate,
+    overviewId: ov.id,
+    isEnvAssessment: p.isEnvAssessment,
+  };
+});
 
 export const engineeringDemands: EngineeringDemand[] = Array.from({ length: 15 }, (_, i) => {
   const status = statusPool[i % statusPool.length];
   const project = requirementProjects[i % requirementProjects.length];
   const demandType = demandTypes[i % demandTypes.length];
-  const hasLevel2 = demandType === '工程建设';
-  const planAmount = Math.floor(Math.random() * 500000) + 50000;
-  const hasMaterial = i % 3 === 0;
-  const materialAmount = hasMaterial ? Math.floor(planAmount * 0.3) : 0;
-  const demandAmount = planAmount + materialAmount;
+  const feeLines = generateDemandFeeLines(i);
+  const demandAmount = calcDemandAmountTotal(feeLines);
+  const recommend = i % 4 !== 3;
+  const supplier = recommendSuppliers[i % recommendSuppliers.length];
+  const applicant = handlers[i % handlers.length];
+  const applyTime = `2026-${String(1 + (i % 5)).padStart(2, '0')}-${String(10 + (i % 20)).padStart(2, '0')} 09:00:00`;
+  const nameKeyword = demandNameKeywords[i % demandNameKeywords.length];
+  const demandFullName = buildDemandFullName(project.name, nameKeyword);
+  const situationDesc = `因${project.name}需要，${['施工进度要求', '设备更新需求', '环保标准升级', '技术改造需要'][i % 4]}，需采购${nameKeyword}，预计工期${3 + (i % 6)}个月。`;
   let approvalFlow: ApprovalFlowConfig | undefined;
   let approvalRecords: ApprovalRecord[] | undefined;
   if (status !== '新建' && status !== '已撤回') {
@@ -284,29 +375,38 @@ export const engineeringDemands: EngineeringDemand[] = Array.from({ length: 15 }
     id: `demand-${String(i + 1).padStart(3, '0')}`,
     projectId: project.id,
     demandNo: `REQ-2026-${String(i + 1).padStart(3, '0')}`,
-    demandName: demandNames[i % demandNames.length],
+    demandName: demandFullName,
     approvalNo: project.approvalNo,
     department: project.ownerUnit,
     demandType,
-    demandTypeLevel2: hasLevel2 ? demandTypeLevel2Map['工程建设'][i % demandTypeLevel2Map['工程建设'].length] : undefined,
     purchaseCategory: purchaseCategories[i % purchaseCategories.length],
     demandDept: demandDepts[i % demandDepts.length],
     purchaseMethod: purchaseMethods[i % purchaseMethods.length],
-    hasMaterial,
+    quotationMethod: quotationMethods[i % quotationMethods.length],
+    planBidDate: `2026-${String(3 + (i % 8)).padStart(2, '0')}-${String(5 + (i % 20)).padStart(2, '0')}`,
+    recommendSupplier: recommend,
+    supplierName: recommend ? supplier.name : '',
+    supplierSapNo: recommend ? supplier.sapNo : '',
+    situationDesc,
+    remark: i % 2 === 0 ? '需结合现场施工窗口安排招标节点' : '',
+    applicant,
+    applyTime,
+    feeLines,
+    hasMaterial: i % 3 === 0,
     demandAmount,
-    planAmount,
-    materialAmount,
-    demandReason: `因${project.name}需要，${['施工进度要求', '设备更新需求', '环保标准升级', '技术改造需要'][i % 4]}，需采购${demandNames[i % demandNames.length]}，预计工期${Math.floor(Math.random() * 6) + 3}个月。`,
-    handler: handlers[i % handlers.length],
+    planAmount: demandAmount,
+    materialAmount: 0,
+    demandReason: situationDesc,
+    handler: applicant,
     isMainContract: i % 5 === 0,
     status,
-    createTime: `2026-${String(1 + (i % 5)).padStart(2, '0')}-${String(10 + (i % 20)).padStart(2, '0')} 09:00:00`,
-    creator: handlers[i % handlers.length],
+    createTime: applyTime,
+    creator: applicant,
     details: generateDemandDetails(),
     occupationDetails: generateOccupationDetails(),
     approvalFlow,
     approvalRecords,
-    internalAttachments: ['需求申请表.pdf', '技术规格书.pdf'],
+    internalAttachments: ['技术附件.pdf', '需求支撑材料.pdf'],
     externalAttachments: ['招标公告.pdf'],
   };
 });
@@ -325,152 +425,4 @@ export function getRequirementProjectById(projectId: string): ProjectForRequirem
 
 export function formatCurrency(amount: number): string {
   return amount.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
-
-// ==================== 合同商务标书审核数据 ====================
-
-export type BidReviewStatus = '待审核' | '审核中' | '已通过' | '已退回';
-
-export interface BidReviewDemand extends EngineeringDemand {
-  bidReviewStatus: BidReviewStatus;
-  currentHandler: string;
-  strategicDirector: string;
-  bidReviewHandler: string;
-  reviewOpinion: string;
-  returnRecord: string;
-  bidInternalAttachments: string[];
-  bidExternalAttachments: string[];
-  createUser: string;
-  createTime: string;
-  modifyUser: string;
-  modifyTime: string;
-}
-
-export const bidReviewStatusPool: BidReviewStatus[] = [
-  '待审核', '审核中', '已通过', '已退回', '待审核', '已通过', '审核中', '待审核', '已通过', '已退回', '审核中', '已通过',
-];
-
-// ==================== 主管单位承办数据 ====================
-
-export type UndertakeStatus = '已提交承办' | '承办中' | '已退回' | '已呈核审批' | '商务标书审批中' | '商务标书已通过' | '已推送招采' | '已撤回招采' | '已重新发起';
-
-export interface UndertakeDemand extends EngineeringDemand {
-  undertakeStatus: UndertakeStatus;
-  currentHandler: string;
-  hasBusinessBid: boolean;
-  // 承办信息
-  reviewAmount: number;
-  splitSection: boolean;
-  // 招标信息
-  projectCategory: string;
-  purchaseMode: string;
-  purchasePlan: string;
-  weightRatio: number;
-  qualificationLevel: string;
-  bidOpenDate: string;
-  projectVariety: string;
-  isSmartBid: boolean;
-  bidMethod: string;
-  supplierLevelReq: string;
-  supplierOnSite: boolean;
-  // 承办信息
-  undertakeInfo: string;
-  returnOpinion: string;
-  // 附加信息
-  handlerChangeRecord: string;
-  returnRecord: string;
-  // 委托信息
-  entrustNo: string;
-  mergeEntrustNo: string;
-  // 系统信息
-  createUser: string;
-  createTime: string;
-  modifyUser: string;
-  modifyTime: string;
-}
-
-export const projectCategories = ['GA总包', 'GB总承包', 'GC施工', 'GD设计', 'GE监理', 'GF咨询', 'GG检测'];
-export const purchaseModes = ['集中采购', '分散采购'];
-export const purchasePlans = ['年度计划', '临时计划'];
-export const qualificationLevels = ['特级', '一级', '二级', '三级', '不分等级'];
-export const projectVarieties = ['C工程设计', 'D施工', 'E监理', 'F咨询', 'G检测', 'H总承包', 'I设备'];
-export const bidMethods = ['A一般邀请', 'B有限公开', 'Q完全公开'];
-export const supplierLevels = ['A', 'B', 'C'];
-
-export const undertakeStatusPool: UndertakeStatus[] = [
-  '已提交承办', '承办中', '已退回', '已呈核审批', '商务标书审批中',
-  '商务标书已通过', '已推送招采', '已撤回招采', '已重新发起',
-  '已提交承办', '已呈核审批', '已推送招采', '商务标书审批中', '已重新发起', '承办中',
-];
-
-export const undertakeDemands: UndertakeDemand[] = Array.from({ length: 15 }, (_, i) => {
-  const baseDemand = engineeringDemands[i];
-  const status = undertakeStatusPool[i % undertakeStatusPool.length];
-  const hasBid = status === '商务标书审批中' || status === '商务标书已通过' || status === '已推送招采' || status === '已撤回招采' || status === '已重新发起';
-  const handler = handlers[i % handlers.length];
-  return {
-    ...baseDemand,
-    undertakeStatus: status,
-    currentHandler: handler,
-    hasBusinessBid: hasBid,
-    reviewAmount: baseDemand.demandAmount,
-    splitSection: i % 4 === 0,
-    projectCategory: projectCategories[i % projectCategories.length],
-    purchaseMode: purchaseModes[i % purchaseModes.length],
-    purchasePlan: purchasePlans[i % purchasePlans.length],
-    weightRatio: Math.floor(Math.random() * 100) + 1,
-    qualificationLevel: qualificationLevels[i % qualificationLevels.length],
-    bidOpenDate: `2026-${String(7 + (i % 5)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
-    projectVariety: projectVarieties[i % projectVarieties.length],
-    isSmartBid: i % 3 === 0,
-    bidMethod: bidMethods[i % bidMethods.length],
-    supplierLevelReq: supplierLevels[i % supplierLevels.length],
-    supplierOnSite: i % 2 === 0,
-    undertakeInfo: `根据${baseDemand.demandName}需求，经初步审核，需求金额合理，建议按${purchaseModes[i % purchaseModes.length]}模式推进招标工作。`,
-    returnOpinion: i % 7 === 0 ? '需补充完善技术规格参数' : '',
-    handlerChangeRecord: i % 5 === 0 ? `2026-05-20 10:00:00 由 ${handlers[(i + 1) % handlers.length]} 变更为 ${handler}` : '',
-    returnRecord: i % 7 === 0 ? `2026-05-22 14:00:00 退回至申报人，原因：${'需补充完善技术规格参数'}` : '',
-    entrustNo: status === '已推送招采' || status === '已撤回招采' || status === '已重新发起' ? `ENT-2026-${String(i + 1).padStart(3, '0')}` : '',
-    mergeEntrustNo: '',
-    createUser: baseDemand.creator,
-    createTime: baseDemand.createTime,
-    modifyUser: handler,
-    modifyTime: `2026-${String(5 + (i % 2)).padStart(2, '0')}-${String(10 + (i % 20)).padStart(2, '0')} 14:00:00`,
-  };
-});
-
-export function getUndertakeProjectDemands(projectId: string): UndertakeDemand[] {
-  return undertakeDemands.filter((d) => d.projectId === projectId);
-}
-
-export function getUndertakeDemandById(demandId: string): UndertakeDemand | undefined {
-  return undertakeDemands.find((d) => d.id === demandId);
-}
-
-export const bidReviewDemands: BidReviewDemand[] = Array.from({ length: 12 }, (_, i) => {
-  const baseDemand = engineeringDemands[i % engineeringDemands.length];
-  const status = bidReviewStatusPool[i % bidReviewStatusPool.length];
-  return {
-    ...baseDemand,
-    bidReviewStatus: status,
-    currentHandler: handlers[i % handlers.length],
-    strategicDirector: ['刘建国', '马文涛', '孙立军'][i % 3],
-    bidReviewHandler: handlers[(i + 2) % handlers.length],
-    reviewOpinion: status === '已退回' ? '商务标书技术参数不符合要求，请补充完善' : `经审核，${baseDemand.demandName}商务标书内容完整，技术参数符合要求，建议通过审批。`,
-    returnRecord: status === '已退回' ? '2026-05-25 14:00:00 退回至申报人，原因：商务标书技术参数不符合要求' : '',
-    bidInternalAttachments: ['商务标书_技术部分.pdf', '商务标书_商务部分.pdf'],
-    bidExternalAttachments: ['商务标书_对外版本.pdf'],
-    createUser: baseDemand.creator,
-    createTime: baseDemand.createTime,
-    modifyUser: handlers[(i + 1) % handlers.length],
-    modifyTime: `2026-${String(5 + (i % 2)).padStart(2, '0')}-${String(10 + (i % 20)).padStart(2, '0')} 14:00:00`,
-  };
-});
-
-export function getBidReviewProjectDemands(projectId: string): BidReviewDemand[] {
-  return bidReviewDemands.filter((d) => d.projectId === projectId);
-}
-
-export function getBidReviewDemandById(demandId: string): BidReviewDemand | undefined {
-  return bidReviewDemands.find((d) => d.id === demandId);
 }

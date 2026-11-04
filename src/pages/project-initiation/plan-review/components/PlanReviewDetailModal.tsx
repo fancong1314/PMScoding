@@ -14,7 +14,7 @@ interface Props {
 
 function getPlan(linkedPlanId: string): ProjectPlan | null {
   try {
-    const keys = ['ng_init_decl_plans_v11', 'ng_init_decl_plans_v10', 'ng_init_decl_plans_v9', 'ng_init_decl_plans_v8', 'ng_init_decl_plans_v7', 'ng_init_decl_plans_v6'];
+    const keys = ['ng_init_decl_plans_v12', 'ng_init_decl_plans_v11', 'ng_init_decl_plans_v10', 'ng_init_decl_plans_v9', 'ng_init_decl_plans_v8', 'ng_init_decl_plans_v7', 'ng_init_decl_plans_v6'];
     for (const key of keys) {
       const s = localStorage.getItem(key);
       if (s) {
@@ -90,11 +90,17 @@ export default function PlanReviewDetailModal({ open, linkedPlanId, fallbackName
               <FormViewBlock title="业务信息">
                 <FormViewItem label="项目大类" value={plan.projectMajorType} />
                 <FormViewItem label="计划年度" value={`${plan.planYear}年`} />
+                <FormViewItem label="是否计划内项目" value={plan.isInPlanProject || (plan.annualPlanNo ? '是' : '否')} />
+                <FormViewItem label="是否报批报建" value={plan.needApprovalPermit || '—'} />
+                <FormViewItem label="是否成立指挥部" value={plan.hasHeadquarters || '—'} />
+                {(plan.isInPlanProject === '是' || !!plan.annualPlanNo) && (
+                  <FormViewItem label="年度计划号" value={plan.annualPlanNo || '—'} />
+                )}
                 <FormViewItem label="项目提报单位" value={plan.businessDivision} />
                 <FormViewItem label="提报部门" value={plan.submitDept} />
                 <FormViewItem label="实施主管部门" value={plan.implementDept} />
                 <FormViewItem label="项目类别" value={plan.projectCategory} />
-                <FormViewItem label="立项总概算" value={`${plan.budgetAmount.toFixed(2)} 万元`} />
+                <FormViewItem label="立项申报金额（万元）" value={`${plan.budgetAmount.toFixed(2)} 万元`} />
                 <FormViewItem label="项目负责人" value={plan.projectManager} />
                 <FormViewItem label="负责人电话" value={plan.projectManagerPhone} />
                 <FormViewItem label="计划开工时间" value={plan.startDate} />

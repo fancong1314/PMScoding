@@ -22,8 +22,27 @@ export default function ContractListPage() {
   const [issueListPageSize, setIssueListPageSize] = useState(10);
 
   const allIssuesMemo = useMemo(() => {
-    return [...allIssues].sort((a, b) => b.createTime.localeCompare(a.createTime));
+    return allIssues
+      .filter((r) => r.issueCategory === 'quality')
+      .sort((a, b) => b.createTime.localeCompare(a.createTime));
   }, []);
+
+  const displayRecords = useMemo(() => {
+    return records.map((r) => {
+      const issues = allIssues.filter((i) => i.contractId === r.id && i.issueCategory === 'quality');
+      const resolved = issues.filter((i) => i.status === '已关闭' || i.status === '已整改').length;
+      const totalAssessmentAmount = issues
+        .filter((i) => i.needAssessment)
+        .reduce((sum, i) => sum + (i.assessmentAmount || 0), 0);
+      return {
+        ...r,
+        totalIssues: issues.length,
+        resolvedIssues: resolved,
+        pendingIssues: Math.max(0, issues.length - resolved),
+        totalAssessmentAmount,
+      };
+    });
+  }, [records]);
 
   const issueListTotalPages = Math.max(1, Math.ceil(allIssuesMemo.length / issueListPageSize));
   const issueListPaginated = allIssuesMemo.slice((issueListPage - 1) * issueListPageSize, issueListPage * issueListPageSize);
@@ -48,7 +67,7 @@ export default function ContractListPage() {
   };
 
   const filtered = useMemo(() => {
-    return records.filter((r) => {
+    return displayRecords.filter((r) => {
       if (filterProjectNo && !r.projectNo.includes(filterProjectNo)) return false;
       if (filterProjectName && !r.projectName.includes(filterProjectName)) return false;
       if (filterContractNo && !r.contractNo.includes(filterContractNo)) return false;
@@ -56,7 +75,7 @@ export default function ContractListPage() {
       if (filterConstructionUnit && !r.constructionUnit.includes(filterConstructionUnit)) return false;
       return true;
     }).sort((a, b) => b.createDate.localeCompare(a.createDate));
-  }, [records, filterProjectNo, filterProjectName, filterContractNo, filterContractName, filterConstructionUnit]);
+  }, [displayRecords, filterProjectNo, filterProjectName, filterContractNo, filterContractName, filterConstructionUnit]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -94,8 +113,8 @@ export default function ContractListPage() {
     <Layout>
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">质量安全管理</h1>
-          <p className="text-xs text-steel-400 mt-0.5">管理工程合同关联的质量安全问题，统计整改情况</p>
+          <h1 className="text-lg font-semibold text-steel-900">质量问题管理</h1>
+          <p className="text-xs text-steel-400 mt-0.5">管理工程合同关联的质量问题，统计整改情况</p>
         </div>
 
         {/* 功能按钮区 */}
@@ -125,8 +144,8 @@ export default function ContractListPage() {
               <input value={filterContractName} onChange={(e) => setFilterContractName(e.target.value)} placeholder="请输入合同名称" className={inputCls} />
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right flex-shrink-0">施工单位</label>
-              <input value={filterConstructionUnit} onChange={(e) => setFilterConstructionUnit(e.target.value)} placeholder="请输入施工单位" className={inputCls} />
+              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">合同供应商</label>
+              <input value={filterConstructionUnit} onChange={(e) => setFilterConstructionUnit(e.target.value)} placeholder="请输入合同供应商" className={inputCls} />
             </div>
             <div className="col-span-5 flex items-center justify-end gap-2">
               <button onClick={handleReset} className="flex items-center gap-1.5 px-4 py-2 text-sm text-steel-500 border border-steel-200 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">
@@ -153,9 +172,9 @@ export default function ContractListPage() {
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">合同编号</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '220px' }}>合同名称</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">合同类型</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">所属事业部</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">施工单位</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap text-center">扣分值合计</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">实施主管部门</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">合同供应商</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap text-center">考核金额合计（元）</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap text-center">问题数量</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap text-center">已整改</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap text-center">待整改</th>
@@ -184,7 +203,9 @@ export default function ContractListPage() {
                       <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{record.contractType}</td>
                       <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{record.businessUnit}</td>
                       <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{record.constructionUnit}</td>
-                      <td className="px-4 py-3 text-sm text-steel-700 text-center font-bold">{record.totalDeductionScore}</td>
+                      <td className="px-4 py-3 text-sm text-steel-700 text-center font-bold font-mono">
+                        {record.totalAssessmentAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
                       <td className="px-4 py-3 text-sm text-steel-700 text-center font-medium">{record.totalIssues}</td>
                       <td className="px-4 py-3 text-center">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">{record.resolvedIssues}</span>
@@ -244,7 +265,7 @@ export default function ContractListPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-steel-200">
               <div>
                 <h2 className="text-lg font-semibold text-steel-900">问题清单</h2>
-                <p className="text-xs text-steel-400 mt-0.5">展示所有合同下已发起的质量安全问题列表</p>
+                <p className="text-xs text-steel-400 mt-0.5">展示所有合同下已发起的质量问题列表</p>
               </div>
               <button onClick={() => setIssueListOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors cursor-pointer">
                 <i className="ri-close-line text-lg text-steel-500" />

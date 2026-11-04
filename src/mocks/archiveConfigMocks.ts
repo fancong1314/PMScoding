@@ -98,19 +98,21 @@ export interface ArchiveConfigStore {
   conditionConfigs: Record<string, ConditionConfig[]>;
 }
 
-export const ARCHIVE_CONFIG_STORAGE_KEY = 'pms_archive_config_v5';
+export const ARCHIVE_CONFIG_STORAGE_KEY = 'pms_archive_config_v19';
 
 export const ARCHIVE_BIZ_CODES = {
-  ACCEPTANCE_RECORD_CREATE: 'ACCEPTANCE_RECORD_CREATE',
-  ACCEPTANCE_RECORD_EDIT: 'ACCEPTANCE_RECORD_EDIT',
-  ACCEPTANCE_CONFIRM: 'ACCEPTANCE_CONFIRM',
-  OVERDUE_APPLY_CREATE: 'OVERDUE_APPLY_CREATE',
-  OVERDUE_APPLY_EDIT: 'OVERDUE_APPLY_EDIT',
-  OVERDUE_APPLY_DELETE: 'OVERDUE_APPLY_DELETE',
   PAYMENT_DECLARE_CREATE: 'PAYMENT_DECLARE_CREATE',
   PAYMENT_DECLARE_EDIT: 'PAYMENT_DECLARE_EDIT',
   START_ORDER_APPROVE: 'START_ORDER_APPROVE',
   START_ORDER_ISSUE: 'START_ORDER_ISSUE',
+  STOP_RESUME_APPLY: 'STOP_RESUME_APPLY',
+  EXEC_DELAY_APPLY: 'EXEC_DELAY_APPLY',
+  EXEC_CHANGE_APPLY: 'EXEC_CHANGE_APPLY',
+  EXEC_PRICING_APPLY: 'EXEC_PRICING_APPLY',
+  EXEC_HANDOVER_CONFIRM: 'EXEC_HANDOVER_CONFIRM',
+  EXEC_PUNCHLIST_ACCEPT: 'EXEC_PUNCHLIST_ACCEPT',
+  EXEC_PUNCHLIST_ISSUE: 'EXEC_PUNCHLIST_ISSUE',
+  EXEC_PUNCHLIST_RECHECK: 'EXEC_PUNCHLIST_RECHECK',
   PROJECT_MEMBER_MANAGE: 'PROJECT_MEMBER_MANAGE',
   PLAN_DECLARATION: 'PLAN_DECLARATION',
   JOINT_OPINION_SIGN: 'JOINT_OPINION_SIGN',
@@ -120,6 +122,26 @@ export const ARCHIVE_BIZ_CODES = {
   SPORADIC_BUDGET_UPLOAD: 'SPORADIC_BUDGET_UPLOAD',
   /** 项目档案固定节点：会议纪要 */
   MEETING_MINUTES: 'MEETING_MINUTES',
+  /** 施工成员管理 · 关键岗位变更 */
+  CONSTRUCTION_MEMBER_CHANGE: 'CONSTRUCTION_MEMBER_CHANGE',
+  /** 施工成员管理 · 请假申请 */
+  CONSTRUCTION_MEMBER_LEAVE: 'CONSTRUCTION_MEMBER_LEAVE',
+  /** 项目执行 · 安全问题新增 */
+  SAFETY_ISSUE_CREATE: 'SAFETY_ISSUE_CREATE',
+  /** 项目执行 · 安全问题复查 */
+  SAFETY_ISSUE_RECHECK: 'SAFETY_ISSUE_RECHECK',
+  /** 项目执行 · 质量问题新增 */
+  QUALITY_ISSUE_CREATE: 'QUALITY_ISSUE_CREATE',
+  /** 项目执行 · 质量问题复查 */
+  QUALITY_ISSUE_RECHECK: 'QUALITY_ISSUE_RECHECK',
+  /** 项目执行 · 项目竣工申请 */
+  PROJECT_COMPLETION_APPLY: 'PROJECT_COMPLETION_APPLY',
+  /** 合同资料 · 补充协议新增 */
+  SUPPLEMENT_AGREEMENT_CREATE: 'SUPPLEMENT_AGREEMENT_CREATE',
+  /** 合同资料 · 金额增补新增 */
+  AMOUNT_SUPPLEMENT_CREATE: 'AMOUNT_SUPPLEMENT_CREATE',
+  /** 参建方 · 违约考核新增 */
+  BREACH_ASSESSMENT_CREATE: 'BREACH_ASSESSMENT_CREATE',
 } as const;
 
 export type ArchiveBizCode = (typeof ARCHIVE_BIZ_CODES)[keyof typeof ARCHIVE_BIZ_CODES];
@@ -153,55 +175,6 @@ const FIELD_NAME_MAP = Object.fromEntries(conditionFieldDefs.map((f) => [f.code,
 
 export const mountPoints: MountPoint[] = [
   {
-    bizCode: ARCHIVE_BIZ_CODES.ACCEPTANCE_RECORD_CREATE,
-    name: '新增验收记录',
-    domain: '合同业务执行',
-    contextObjects: ['contract', 'project'],
-    fieldCodes: ['contractType', 'projectType', 'contractAmount', 'projectMajorType'],
-    routeHint: '/project-contract/acceptance',
-    enabled: true,
-  },
-  {
-    bizCode: ARCHIVE_BIZ_CODES.ACCEPTANCE_RECORD_EDIT,
-    name: '编辑验收记录',
-    domain: '合同业务执行',
-    contextObjects: ['contract', 'project'],
-    fieldCodes: ['contractType', 'projectType', 'projectMajorType'],
-    enabled: true,
-  },
-  {
-    bizCode: ARCHIVE_BIZ_CODES.ACCEPTANCE_CONFIRM,
-    name: '验收确认',
-    domain: '合同业务执行',
-    contextObjects: ['contract', 'project'],
-    fieldCodes: ['contractType', 'projectType'],
-    enabled: true,
-  },
-  {
-    bizCode: ARCHIVE_BIZ_CODES.OVERDUE_APPLY_CREATE,
-    name: '新增超期申请',
-    domain: '合同业务执行',
-    contextObjects: ['contract', 'project'],
-    fieldCodes: ['contractType', 'projectType', 'overdueDays', 'isOverdue', 'contractAmount'],
-    enabled: true,
-  },
-  {
-    bizCode: ARCHIVE_BIZ_CODES.OVERDUE_APPLY_EDIT,
-    name: '修改超期申请',
-    domain: '合同业务执行',
-    contextObjects: ['contract', 'project'],
-    fieldCodes: ['contractType', 'projectType', 'overdueDays'],
-    enabled: true,
-  },
-  {
-    bizCode: ARCHIVE_BIZ_CODES.OVERDUE_APPLY_DELETE,
-    name: '删除超期申请',
-    domain: '合同业务执行',
-    contextObjects: ['contract'],
-    fieldCodes: ['contractType'],
-    enabled: true,
-  },
-  {
     bizCode: ARCHIVE_BIZ_CODES.PAYMENT_DECLARE_CREATE,
     name: '新增工程款申报',
     domain: '工程款申报',
@@ -231,6 +204,150 @@ export const mountPoints: MountPoint[] = [
     domain: '合同执行',
     contextObjects: ['contract', 'project'],
     fieldCodes: ['contractType', 'projectType', 'hasSafetyProtocol'],
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.STOP_RESUME_APPLY,
+    name: '停复工申请',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType', 'contractAmount'],
+    routeHint: '/project-contract/execution',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_DELAY_APPLY,
+    name: '延期申请',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_CHANGE_APPLY,
+    name: '变更申请',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType', 'contractAmount'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_PRICING_APPLY,
+    name: '认价申请',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType', 'contractAmount'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_HANDOVER_CONFIRM,
+    name: '完工确认',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_ACCEPT,
+    name: '尾项验收',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_ISSUE,
+    name: '尾项清单下发',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_RECHECK,
+    name: '尾项复查',
+    domain: '合同执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-contract/execution/list',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.SAFETY_ISSUE_CREATE,
+    name: '安全问题新增',
+    domain: '项目执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-execute/safety-issues/issues',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.SAFETY_ISSUE_RECHECK,
+    name: '安全问题复查',
+    domain: '项目执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-execute/safety-issues/issues',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.QUALITY_ISSUE_CREATE,
+    name: '质量问题新增',
+    domain: '项目执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-execute/quality-safety/issues',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.QUALITY_ISSUE_RECHECK,
+    name: '质量问题复查',
+    domain: '项目执行',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/project-execute/quality-safety/issues',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.PROJECT_COMPLETION_APPLY,
+    name: '项目竣工申请',
+    domain: '项目执行',
+    contextObjects: ['project'],
+    fieldCodes: ['projectType', 'projectMajorType'],
+    routeHint: '/project-execute/completion',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.SUPPLEMENT_AGREEMENT_CREATE,
+    name: '补充协议新增',
+    domain: '合同资料',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'contractAmount', 'projectMajorType'],
+    routeHint: '/project-contract/document/supplement',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.AMOUNT_SUPPLEMENT_CREATE,
+    name: '金额增补新增',
+    domain: '合同资料',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'contractAmount', 'projectMajorType'],
+    routeHint: '/project-contract/document/amount-supplement',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.BREACH_ASSESSMENT_CREATE,
+    name: '违约考核新增',
+    domain: '参建方',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/participant/contract-breach/checklist',
     enabled: true,
   },
   {
@@ -300,6 +417,24 @@ export const mountPoints: MountPoint[] = [
     routeHint: '/project-archive/management/detail',
     enabled: true,
   },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.CONSTRUCTION_MEMBER_CHANGE,
+    name: '关键岗位变更',
+    domain: '施工成员',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/participant/construction-member',
+    enabled: true,
+  },
+  {
+    bizCode: ARCHIVE_BIZ_CODES.CONSTRUCTION_MEMBER_LEAVE,
+    name: '请假申请',
+    domain: '施工成员',
+    contextObjects: ['contract', 'project'],
+    fieldCodes: ['contractType', 'projectType'],
+    routeHint: '/participant/construction-member',
+    enabled: true,
+  },
 ];
 
 function folder(
@@ -329,36 +464,46 @@ function mount(
 const seedFunctionNodeTree: FunctionNode[] = [
   folder('n-1', '项目合同管理', 1, null, '项目合同管理', 'partial'),
   folder('n-1-1', '工程需求管理', 2, 'n-1', '项目合同管理 > 工程需求管理', 'configured'),
-  folder('n-1-2', '合同资料管理', 2, 'n-1', '项目合同管理 > 合同资料管理'),
+  folder('n-1-2', '合同资料管理', 2, 'n-1', '项目合同管理 > 合同资料管理', 'partial'),
+  mount('n-1-2-1', '补充协议新增', 3, 'n-1-2', '项目合同管理 > 合同资料管理 > 补充协议新增', ARCHIVE_BIZ_CODES.SUPPLEMENT_AGREEMENT_CREATE),
+  mount('n-1-2-2', '金额增补新增', 3, 'n-1-2', '项目合同管理 > 合同资料管理 > 金额增补新增', ARCHIVE_BIZ_CODES.AMOUNT_SUPPLEMENT_CREATE),
   folder('n-1-3', '合同进度管理', 2, 'n-1', '项目合同管理 > 合同进度管理'),
   folder('n-1-4', '合同执行管理', 2, 'n-1', '项目合同管理 > 合同执行管理', 'partial'),
-  folder('n-1-5', '合同业务执行管理', 2, 'n-1', '项目合同管理 > 合同业务执行管理', 'partial'),
   folder('n-1-6', '工程款申报', 2, 'n-1', '项目合同管理 > 工程款申报', 'configured'),
-  folder('n-1-7', '合同款项报支', 2, 'n-1', '项目合同管理 > 合同款项报支'),
   folder('n-1-8', '合同中标文号查询', 2, 'n-1', '项目合同管理 > 合同中标文号查询'),
-  folder('n-1-5-1', '合同举牌验收', 3, 'n-1-5', '项目合同管理 > 合同业务执行管理 > 合同举牌验收', 'configured'),
-  folder('n-1-5-4', '合同超期申请', 3, 'n-1-5', '项目合同管理 > 合同业务执行管理 > 合同超期申请', 'partial'),
-  folder('n-1-5-5', '合同变更核价管理', 3, 'n-1-5', '项目合同管理 > 合同业务执行管理 > 合同变更核价管理'),
-  folder('n-1-5-1-1', '合同举牌验收-工序预排', 4, 'n-1-5-1', '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 工序预排'),
-  folder('n-1-5-1-2', '合同举牌验收-验收管理', 4, 'n-1-5-1', '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理', 'configured'),
-  mount('n-1-5-1-2-1', '新增验收记录', 5, 'n-1-5-1-2', '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 新增验收记录', ARCHIVE_BIZ_CODES.ACCEPTANCE_RECORD_CREATE),
-  mount('n-1-5-1-2-2', '编辑验收记录', 5, 'n-1-5-1-2', '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 编辑验收记录', ARCHIVE_BIZ_CODES.ACCEPTANCE_RECORD_EDIT),
-  mount('n-1-5-1-2-3', '验收确认', 5, 'n-1-5-1-2', '项目合同管理 > 合同业务执行管理 > 合同举牌验收 > 验收管理 > 验收确认', ARCHIVE_BIZ_CODES.ACCEPTANCE_CONFIRM, 'partial'),
-  folder('n-1-5-4-1', '合同超期申请-项目组审核', 4, 'n-1-5-4', '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核', 'partial'),
-  mount('n-1-5-4-1-1', '新增超期申请', 5, 'n-1-5-4-1', '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 新增超期申请', ARCHIVE_BIZ_CODES.OVERDUE_APPLY_CREATE),
-  mount('n-1-5-4-1-2', '修改超期申请', 5, 'n-1-5-4-1', '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 修改超期申请', ARCHIVE_BIZ_CODES.OVERDUE_APPLY_EDIT, 'unconfigured'),
-  mount('n-1-5-4-1-3', '删除超期申请', 5, 'n-1-5-4-1', '项目合同管理 > 合同业务执行管理 > 合同超期申请 > 项目组审核 > 删除超期申请', ARCHIVE_BIZ_CODES.OVERDUE_APPLY_DELETE, 'unconfigured'),
   folder('n-1-6-1', '工程款申报-项目部审核', 4, 'n-1-6', '项目合同管理 > 工程款申报 > 项目部审核', 'partial'),
   mount('n-1-6-1-1', '新增申报', 5, 'n-1-6-1', '项目合同管理 > 工程款申报 > 项目部审核 > 新增申报', ARCHIVE_BIZ_CODES.PAYMENT_DECLARE_CREATE),
   mount('n-1-6-1-2', '修改申报', 5, 'n-1-6-1', '项目合同管理 > 工程款申报 > 项目部审核 > 修改申报', ARCHIVE_BIZ_CODES.PAYMENT_DECLARE_EDIT),
   folder('n-1-4-1', '合同执行-开工', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 开工', 'partial'),
   mount('n-1-4-1-1', '开工令审批', 5, 'n-1-4-1', '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', ARCHIVE_BIZ_CODES.START_ORDER_APPROVE),
   mount('n-1-4-1-2', '开工令签发', 5, 'n-1-4-1', '项目合同管理 > 合同执行管理 > 开工 > 开工令签发', ARCHIVE_BIZ_CODES.START_ORDER_ISSUE, 'unconfigured'),
+  folder('n-1-4-2', '合同执行-停复工', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 停复工', 'configured'),
+  mount('n-1-4-2-1', '停复工申请', 5, 'n-1-4-2', '项目合同管理 > 合同执行管理 > 停复工 > 停复工申请', ARCHIVE_BIZ_CODES.STOP_RESUME_APPLY),
+  folder('n-1-4-3', '合同执行-延期', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 延期', 'configured'),
+  mount('n-1-4-3-1', '延期申请', 5, 'n-1-4-3', '项目合同管理 > 合同执行管理 > 延期 > 延期申请', ARCHIVE_BIZ_CODES.EXEC_DELAY_APPLY),
+  folder('n-1-4-4', '合同执行-变更', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 变更', 'configured'),
+  mount('n-1-4-4-1', '变更申请', 5, 'n-1-4-4', '项目合同管理 > 合同执行管理 > 变更 > 变更申请', ARCHIVE_BIZ_CODES.EXEC_CHANGE_APPLY),
+  folder('n-1-4-5', '合同执行-认价', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 认价', 'configured'),
+  mount('n-1-4-5-1', '认价申请', 5, 'n-1-4-5', '项目合同管理 > 合同执行管理 > 认价 > 认价申请', ARCHIVE_BIZ_CODES.EXEC_PRICING_APPLY),
+  folder('n-1-4-6', '合同执行-完工确认', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 完工确认', 'configured'),
+  mount('n-1-4-6-1', '完工确认', 5, 'n-1-4-6', '项目合同管理 > 合同执行管理 > 完工确认 > 完工确认', ARCHIVE_BIZ_CODES.EXEC_HANDOVER_CONFIRM),
+  folder('n-1-4-7', '合同执行-尾项清单', 4, 'n-1-4', '项目合同管理 > 合同执行管理 > 尾项清单', 'configured'),
+  mount('n-1-4-7-1', '尾项验收', 5, 'n-1-4-7', '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项验收', ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_ACCEPT),
+  mount('n-1-4-7-2', '尾项清单下发', 5, 'n-1-4-7', '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项清单下发', ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_ISSUE),
+  mount('n-1-4-7-3', '尾项复查', 5, 'n-1-4-7', '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项复查', ARCHIVE_BIZ_CODES.EXEC_PUNCHLIST_RECHECK),
   folder('n-2', '项目准备管理', 1, null, '项目准备管理', 'partial'),
   mount('n-2-1', '项目成员管理', 2, 'n-2', '项目准备管理 > 项目成员管理', ARCHIVE_BIZ_CODES.PROJECT_MEMBER_MANAGE),
   folder('n-2-3', '项目概算管理', 2, 'n-2', '项目准备管理 > 项目概算管理'),
   folder('n-3', '项目执行管理', 1, null, '项目执行管理', 'partial'),
   folder('n-3-1', '质量安全管理', 2, 'n-3', '项目执行管理 > 质量安全管理', 'configured'),
+  folder('n-3-1-1', '安全问题管理', 3, 'n-3-1', '项目执行管理 > 质量安全管理 > 安全问题管理', 'configured'),
+  mount('n-3-1-1-1', '安全问题新增', 4, 'n-3-1-1', '项目执行管理 > 质量安全管理 > 安全问题管理 > 安全问题新增', ARCHIVE_BIZ_CODES.SAFETY_ISSUE_CREATE),
+  mount('n-3-1-1-2', '安全问题复查', 4, 'n-3-1-1', '项目执行管理 > 质量安全管理 > 安全问题管理 > 安全问题复查', ARCHIVE_BIZ_CODES.SAFETY_ISSUE_RECHECK),
+  folder('n-3-1-2', '质量问题管理', 3, 'n-3-1', '项目执行管理 > 质量安全管理 > 质量问题管理', 'configured'),
+  mount('n-3-1-2-1', '质量问题新增', 4, 'n-3-1-2', '项目执行管理 > 质量安全管理 > 质量问题管理 > 质量问题新增', ARCHIVE_BIZ_CODES.QUALITY_ISSUE_CREATE),
+  mount('n-3-1-2-2', '质量问题复查', 4, 'n-3-1-2', '项目执行管理 > 质量安全管理 > 质量问题管理 > 质量问题复查', ARCHIVE_BIZ_CODES.QUALITY_ISSUE_RECHECK),
+  folder('n-3-2', '项目交竣工申请', 2, 'n-3', '项目执行管理 > 项目交竣工申请', 'configured'),
+  mount('n-3-2-1', '项目竣工申请', 3, 'n-3-2', '项目执行管理 > 项目交竣工申请 > 项目竣工申请', ARCHIVE_BIZ_CODES.PROJECT_COMPLETION_APPLY),
   folder('n-plan', '年度计划管理', 1, null, '年度计划管理', 'configured'),
   mount('n-plan-1', '年度计划申报', 2, 'n-plan', '年度计划管理 > 年度计划申报', ARCHIVE_BIZ_CODES.PLAN_DECLARATION),
   mount('n-plan-2', '会审意见签署', 2, 'n-plan', '年度计划管理 > 会审意见签署', ARCHIVE_BIZ_CODES.JOINT_OPINION_SIGN),
@@ -370,6 +515,12 @@ const seedFunctionNodeTree: FunctionNode[] = [
   mount('n-sporadic-budget', '预算上传', 3, 'n-sporadic-2', '零星工程项目管理 > 零星协议单审查 > 预算上传', ARCHIVE_BIZ_CODES.SPORADIC_BUDGET_UPLOAD),
   folder('n-archive', '项目档案固定节点', 1, null, '项目档案固定节点', 'configured'),
   mount('n-meeting-1', '会议纪要', 2, 'n-archive', '项目档案固定节点 > 会议纪要', ARCHIVE_BIZ_CODES.MEETING_MINUTES),
+  folder('n-participant', '参建单位管理', 1, null, '参建单位管理', 'configured'),
+  folder('n-participant-1', '施工成员管理', 2, 'n-participant', '参建单位管理 > 施工成员管理', 'configured'),
+  mount('n-participant-1-1', '关键岗位变更', 3, 'n-participant-1', '参建单位管理 > 施工成员管理 > 关键岗位变更', ARCHIVE_BIZ_CODES.CONSTRUCTION_MEMBER_CHANGE),
+  mount('n-participant-1-2', '请假申请', 3, 'n-participant-1', '参建单位管理 > 施工成员管理 > 请假申请', ARCHIVE_BIZ_CODES.CONSTRUCTION_MEMBER_LEAVE),
+  folder('n-participant-2', '违约考核管理', 2, 'n-participant', '参建单位管理 > 违约考核管理', 'configured'),
+  mount('n-participant-2-1', '考核清单新增', 3, 'n-participant-2', '参建单位管理 > 违约考核管理 > 考核清单新增', ARCHIVE_BIZ_CODES.BREACH_ASSESSMENT_CREATE),
 ];
 
 /** 兼容旧导出名：指向当前 store 中的节点（只读快照，CRUD 请走 store） */
@@ -403,24 +554,6 @@ function uid(prefix: string) {
 }
 
 const seedAttachmentConfigs: Record<string, AttachmentConfig[]> = {
-  'n-1-5-1-2-1': [
-    { id: 'ac-1', nodeId: 'n-1-5-1-2-1', docName: '验收申请表', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '需经项目负责人签字确认后方可上传', templateFile: '验收申请表模板.docx', enabled: true },
-    { id: 'ac-2', nodeId: 'n-1-5-1-2-1', docName: '施工质量检查记录', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '', templateFile: '', enabled: true },
-    { id: 'ac-3', nodeId: 'n-1-5-1-2-1', docName: '现场照片及影像资料', type: '多选', versionManaged: false, required: false, fileFormats: ['图片(jpg/png/bmp)', '视频(mp4/avi)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 20, archived: false, remark: '拍摄关键施工节点及隐蔽工程', templateFile: '', enabled: true },
-    { id: 'ac-4', nodeId: 'n-1-5-1-2-1', docName: '材料合格证及检测报告', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 15, archived: true, remark: '包括钢材、水泥等主要材料的合格证', templateFile: '', enabled: true },
-    { id: 'ac-5', nodeId: 'n-1-5-1-2-1', docName: '隐蔽工程验收记录', type: '技改', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '含地基验槽、钢筋隐蔽等', templateFile: '隐蔽工程验收记录模板.docx', enabled: false },
-    { id: 'ac-6', nodeId: 'n-1-5-1-2-1', docName: '设备开箱检验记录', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 10, archived: false, remark: '', templateFile: '设备开箱检验记录表.xlsx', enabled: true },
-  ],
-  'n-1-5-1-2-2': [
-    { id: 'ac-7', nodeId: 'n-1-5-1-2-2', docName: '修改后验收记录', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '标注修改位置及修改原因', templateFile: '', enabled: true },
-    { id: 'ac-8', nodeId: 'n-1-5-1-2-2', docName: '修改审批单', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '需经审批人签字', templateFile: '修改审批单模板.docx', enabled: true },
-  ],
-  'n-1-5-4-1-1': [
-    { id: 'ac-9', nodeId: 'n-1-5-4-1-1', docName: '超期原因说明书', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '需详细说明超期原因及延期天数', templateFile: '超期原因说明书模板.docx', enabled: true },
-    { id: 'ac-10', nodeId: 'n-1-5-4-1-1', docName: '施工进度对比表', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Excel(xls/xlsx)'], fileSize: 15, fileSizeUnit: 'MB', fileCount: 3, archived: false, remark: '对比计划进度与实际进度', templateFile: '施工进度对比表模板.xlsx', enabled: true },
-    { id: 'ac-11', nodeId: 'n-1-5-4-1-1', docName: '监理单位意见书', type: '维修', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: false, remark: '', templateFile: '', enabled: true },
-    { id: 'ac-12', nodeId: 'n-1-5-4-1-1', docName: '相关证明材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: false, remark: '如天气影响证明、材料延迟到货通知等', templateFile: '', enabled: true },
-  ],
   'n-1-6-1-1': [
     { id: 'ac-13', nodeId: 'n-1-6-1-1', docName: '工程款申报表', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '需加盖单位公章', templateFile: '工程款申报表模板.docx', enabled: true },
     { id: 'ac-14', nodeId: 'n-1-6-1-1', docName: '工程量清单', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Excel(xls/xlsx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '含工程量计算明细', templateFile: '', enabled: true },
@@ -432,13 +565,32 @@ const seedAttachmentConfigs: Record<string, AttachmentConfig[]> = {
     { id: 'ac-18', nodeId: 'n-1-6-1-2', docName: '修改说明函', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: false, remark: '', templateFile: '修改说明函模板.docx', enabled: true },
   ],
   'n-1-4-1-1': [
-    { id: 'ac-19', nodeId: 'n-1-4-1-1', docName: '开工报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 1, archived: true, remark: '', templateFile: '开工报告模板.docx', enabled: true },
-    { id: 'ac-20', nodeId: 'n-1-4-1-1', docName: '施工组织设计', type: '技改', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 1, archived: true, remark: '含施工方案、进度计划、安全措施', templateFile: '', enabled: true },
-    { id: 'ac-21', nodeId: 'n-1-4-1-1', docName: '安全协议', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF'], fileSize: 15, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '双方签署的安全管理协议', templateFile: '安全协议模板.pdf', enabled: true },
-    { id: 'ac-22', nodeId: 'n-1-4-1-1', docName: '资质证书', type: '基建', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '施工单位资质证书、安全生产许可证等', templateFile: '', enabled: true },
+    { id: 'ac-19', nodeId: 'n-1-4-1-1', docName: '安全环保、治安防范责任保证书', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '须盖章签署后上传', templateFile: '责任保证书模板.docx', enabled: true },
+    { id: 'ac-20', nodeId: 'n-1-4-1-1', docName: '单位资质', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '施工单位资质证书、安全生产许可证等', templateFile: '', enabled: true },
+    { id: 'ac-21', nodeId: 'n-1-4-1-1', docName: '工程管理人员资格证书', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '项目经理、安全员等关键管理人员资格证明', templateFile: '', enabled: true },
+    { id: 'ac-22', nodeId: 'n-1-4-1-1', docName: '安全施工方案', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '含危险性较大分部分项工程专项方案', templateFile: '安全施工方案模板.docx', enabled: true },
+    { id: 'ac-22b', nodeId: 'n-1-4-1-1', docName: '施工组织设计', type: '技改', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '含施工方案、进度计划、安全措施', templateFile: '', enabled: true },
+    { id: 'ac-22c', nodeId: 'n-1-4-1-1', docName: '项目组织机构图', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '', templateFile: '', enabled: true },
+    { id: 'ac-22d', nodeId: 'n-1-4-1-1', docName: '分部分项工程表', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Excel(xls/xlsx)', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '', templateFile: '分部分项工程表模板.xlsx', enabled: true },
+    { id: 'ac-22e', nodeId: 'n-1-4-1-1', docName: '施工计划', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Excel(xls/xlsx)', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '含节点进度计划', templateFile: '', enabled: true },
   ],
-  'n-1-5-1-2-3': [
-    { id: 'ac-23', nodeId: 'n-1-5-1-2-3', docName: '验收确认单', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '各方签字确认', templateFile: '验收确认单模板.docx', enabled: true },
+  'n-1-1': [
+    { id: 'ac-req-1', nodeId: 'n-1-1', docName: '技术附件', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '上传招标技术规格书、图纸及技术要求等正式附件', templateFile: '技术附件清单模板.docx', enabled: true },
+    { id: 'ac-req-2', nodeId: 'n-1-1', docName: '需求支撑材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '会议纪要、现场说明、测算依据等选填材料', templateFile: '', enabled: true },
+  ],
+  'n-1-2': [
+    { id: 'ac-doc-1', nodeId: 'n-1-2', docName: '技术协议', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '甲乙双方签署的技术协议正式文本', templateFile: '技术协议模板.docx', enabled: true },
+    { id: 'ac-doc-2', nodeId: 'n-1-2', docName: '中标通知书', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '招标采购中标通知书扫描件', templateFile: '中标通知书示例.pdf', enabled: true },
+    { id: 'ac-doc-3', nodeId: 'n-1-2', docName: '合同附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '合同补充附件、附图、清单等选填材料', templateFile: '', enabled: true },
+  ],
+  'n-1-2-1': [
+    { id: 'ac-sup-1', nodeId: 'n-1-2-1', docName: '技术协议', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '补充协议对应的技术协议或变更技术说明，须加盖双方印章', templateFile: '技术协议模板.docx', enabled: true },
+    { id: 'ac-sup-2', nodeId: 'n-1-2-1', docName: '补充协议文本', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '补充协议正式文本扫描件', templateFile: '补充协议模板.docx', enabled: true },
+    { id: 'ac-sup-3', nodeId: 'n-1-2-1', docName: '费用测算依据', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Excel(xls/xlsx)', 'Word(doc/docx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '工程量签证、报价单、测算明细等选填材料', templateFile: '', enabled: true },
+  ],
+  'n-1-2-2': [
+    { id: 'ac-amt-sup-1', nodeId: 'n-1-2-2', docName: '增补依据附件', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '签证单、认价依据、工程量计算书等，须加盖印章', templateFile: '增补依据说明.docx', enabled: true },
+    { id: 'ac-amt-sup-2', nodeId: 'n-1-2-2', docName: '金额增补申请单', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '金额增补正式申请文本', templateFile: '金额增补申请单模板.docx', enabled: true },
   ],
   'n-2-1': [
     { id: 'ac-24', nodeId: 'n-2-1', docName: '项目成员登记表', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '成员呈核时可一并上传，非必填', templateFile: '项目成员登记表模板.docx', enabled: true },
@@ -476,100 +628,81 @@ const seedAttachmentConfigs: Record<string, AttachmentConfig[]> = {
     { id: 'ac-meet-3', nodeId: 'n-meeting-1', docName: '会议签到表', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', 'Excel(xls/xlsx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '', templateFile: '会议签到表模板.xlsx', enabled: true },
     { id: 'ac-meet-4', nodeId: 'n-meeting-1', docName: '会议材料/PPT', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 15, archived: true, remark: '会前材料、汇报PPT、附图等', templateFile: '', enabled: true },
   ],
+  'n-1-4-2-1': [
+    { id: 'ac-sr-1', nodeId: 'n-1-4-2-1', docName: '停复工申请表', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '须盖章或签字后上传', templateFile: '停复工申请表模板.docx', enabled: true },
+    { id: 'ac-sr-2', nodeId: 'n-1-4-2-1', docName: '现场情况说明及照片', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '含现场勘察记录、照片及说明材料', templateFile: '', enabled: true },
+    { id: 'ac-sr-3', nodeId: 'n-1-4-2-1', docName: '其他佐证材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', 'Word(doc/docx)', '压缩包(zip/rar/7z)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: false, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-1-4-3-1': [
+    { id: 'AC-DELAY-001', nodeId: 'n-1-4-3-1', docName: '延期申请说明函', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '请上传盖章的延期申请说明及相关依据', templateFile: '延期申请说明函模板.docx', enabled: true },
+    { id: 'AC-DELAY-002', nodeId: 'n-1-4-3-1', docName: '工期对比及佐证材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '工期对比表、现场照片等选填资料', templateFile: '', enabled: true },
+  ],
+  'n-1-4-4-1': [
+    { id: 'AC-CHANGE-001', nodeId: 'n-1-4-4-1', docName: '变更申请说明及依据', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 15, archived: true, remark: '仅限 word、pdf、excel、jpg 等常规格式，单文件不超过100MB', templateFile: '变更申请说明模板.docx', enabled: true },
+    { id: 'AC-CHANGE-002', nodeId: 'n-1-4-4-1', docName: '变更方案附图及其他', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)', 'Word(doc/docx)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-1-4-5-1': [
+    { id: 'AC-PRICING-001', nodeId: 'n-1-4-5-1', docName: '认价明细及计算书', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 15, archived: true, remark: '仅限 word、pdf、excel、jpg 等常规格式，单文件不超过100MB', templateFile: '认价明细模板.xlsx', enabled: true },
+    { id: 'AC-PRICING-002', nodeId: 'n-1-4-5-1', docName: '认价依据及其他附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-1-4-6-1': [
+    { id: 'AC-HANDOVER-001', nodeId: 'n-1-4-6-1', docName: '完工确认单扫描件', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '线下签字盖章后的完工确认单扫描件', templateFile: '完工确认单模板.docx', enabled: true },
+    { id: 'AC-HANDOVER-002', nodeId: 'n-1-4-6-1', docName: '现场完工影像资料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '现场完工照片、影像等选填资料', templateFile: '', enabled: true },
+  ],
+  'n-1-4-7-1': [
+    { id: 'AC-PUNCH-001', nodeId: 'n-1-4-7-1', docName: '尾项整改完成证明', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '上传整改完成后的现场照片、视频或说明材料', templateFile: '尾项整改证明模板.docx', enabled: true },
+    { id: 'AC-PUNCH-002', nodeId: 'n-1-4-7-1', docName: '整改自检记录', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '施工方自检记录，提交验收前须上传', templateFile: '', enabled: true },
+    { id: 'AC-PUNCH-003', nodeId: 'n-1-4-7-1', docName: '其他佐证材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)', 'Word(doc/docx)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: false, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-1-4-7-2': [
+    { id: 'AC-PUNCH-ISSUE-001', nodeId: 'n-1-4-7-2', docName: '尾项现场照片/定位图', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '下发尾项时上传问题现场照片、定位图等资料', templateFile: '', enabled: true },
+    { id: 'AC-PUNCH-ISSUE-002', nodeId: 'n-1-4-7-2', docName: '其他下发附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: false, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-1-4-7-3': [
+    { id: 'AC-PUNCH-RECHECK-001', nodeId: 'n-1-4-7-3', docName: '复查现场照片', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '甲方复查时上传现场复核照片或视频截图', templateFile: '', enabled: true },
+    { id: 'AC-PUNCH-RECHECK-002', nodeId: 'n-1-4-7-3', docName: '复查其他佐证', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 5, archived: false, remark: '', templateFile: '', enabled: true },
+  ],
+  'n-participant-1-1': [
+    { id: 'ac-cm-chg-1', nodeId: 'n-participant-1-1', docName: '新任人员资格证书', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '建造师证、安全生产考核合格证等', templateFile: '资格证书上传说明.docx', enabled: true },
+    { id: 'ac-cm-chg-2', nodeId: 'n-participant-1-1', docName: '变更说明函', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '', templateFile: '变更说明函模板.docx', enabled: true },
+  ],
+  'n-participant-1-2': [
+    { id: 'ac-cm-leave-1', nodeId: 'n-participant-1-2', docName: '请假申请表', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '请上传盖章或签字的请假申请表', templateFile: '请假申请表模板.docx', enabled: true },
+    { id: 'ac-cm-leave-2', nodeId: 'n-participant-1-2', docName: '其他证明材料', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: false, remark: '如医院证明、行程说明等选填材料', templateFile: '', enabled: true },
+  ],
+  'n-3-1-1-1': [
+    { id: 'AC-SAFE-ISSUE-001', nodeId: 'n-3-1-1-1', docName: '问题照片', type: '多选', versionManaged: false, required: true, fileFormats: ['图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 20, archived: true, remark: '上传现场问题照片，支持 jpg/png', templateFile: '', enabled: true },
+    { id: 'AC-SAFE-ISSUE-002', nodeId: 'n-3-1-1-1', docName: '整改通知单', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '下发整改通知单扫描件或电子件', templateFile: '整改通知单模板.docx', enabled: true },
+    { id: 'AC-SAFE-ISSUE-003', nodeId: 'n-3-1-1-1', docName: '考核通知单', type: '多选', versionManaged: true, required: false, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '涉及考核时上传考核通知单', templateFile: '考核通知单模板.docx', enabled: true },
+  ],
+  'n-participant-2-1': [
+    { id: 'AC-BREACH-001', nodeId: 'n-participant-2-1', docName: '考核通知单', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '违约考核正式通知单，须加盖印章', templateFile: '考核通知单模板.docx', enabled: true },
+    { id: 'AC-BREACH-002', nodeId: 'n-participant-2-1', docName: '考核依据附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 50, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '现场照片、检查记录、合同条款摘录等选填材料', templateFile: '', enabled: true },
+  ],
+  'n-3-1-1-2': [
+    { id: 'AC-SAFE-RECHECK-001', nodeId: 'n-3-1-1-2', docName: '复查现场照片', type: '多选', versionManaged: false, required: true, fileFormats: ['图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '复查时上传现场复核照片', templateFile: '', enabled: true },
+    { id: 'AC-SAFE-RECHECK-002', nodeId: 'n-3-1-1-2', docName: '财务回执/其他佐证', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '考核款财务回执或其他复查佐证', templateFile: '', enabled: true },
+  ],
+  'n-3-1-2-1': [
+    { id: 'AC-QUAL-ISSUE-001', nodeId: 'n-3-1-2-1', docName: '问题照片', type: '多选', versionManaged: false, required: true, fileFormats: ['图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 20, archived: true, remark: '上传现场问题照片，支持 jpg/png', templateFile: '', enabled: true },
+    { id: 'AC-QUAL-ISSUE-002', nodeId: 'n-3-1-2-1', docName: '整改通知单', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '下发整改通知单扫描件或电子件', templateFile: '整改通知单模板.docx', enabled: true },
+    { id: 'AC-QUAL-ISSUE-003', nodeId: 'n-3-1-2-1', docName: '考核通知单', type: '多选', versionManaged: true, required: false, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '涉及考核时上传考核通知单', templateFile: '考核通知单模板.docx', enabled: true },
+  ],
+  'n-3-1-2-2': [
+    { id: 'AC-QUAL-RECHECK-001', nodeId: 'n-3-1-2-2', docName: '复查现场照片', type: '多选', versionManaged: false, required: true, fileFormats: ['图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '复查时上传现场复核照片', templateFile: '', enabled: true },
+    { id: 'AC-QUAL-RECHECK-002', nodeId: 'n-3-1-2-2', docName: '财务回执/其他佐证', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '考核款财务回执或其他复查佐证', templateFile: '', enabled: true },
+  ],
+  'n-3-2-1': [
+    { id: 'AC-PC-COMP-001', nodeId: 'n-3-2-1', docName: '项目竣工报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '项目竣工报告模板.docx', enabled: true },
+    { id: 'AC-PC-COMP-002', nodeId: 'n-3-2-1', docName: '设计咨询报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '设计咨询报告模板.docx', enabled: true },
+    { id: 'AC-PC-COMP-003', nodeId: 'n-3-2-1', docName: '监理咨询报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '监理咨询报告模板.docx', enabled: true },
+    { id: 'AC-PC-COMP-004', nodeId: 'n-3-2-1', docName: '勘察咨询报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '勘察咨询报告模板.docx', enabled: true },
+    { id: 'AC-PC-COMP-005', nodeId: 'n-3-2-1', docName: '附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '附件模板.docx', enabled: true },
+    { id: 'AC-PC-COMP-006', nodeId: 'n-3-2-1', docName: '补充附件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: false, remark: '仅允许 word、pdf、excel、jpg 等常用格式，大小不超过100MB', templateFile: '附件模板.docx', enabled: true },
+  ],
 };
 
 const seedConditionConfigs: Record<string, ConditionConfig[]> = {
-  'n-1-5-1-2-1': [
-    {
-      id: 'cc-1',
-      nodeId: 'n-1-5-1-2-1',
-      conditionName: '总承包合同-技改项目验收要求',
-      priority: 10,
-      expression: makeExpr([
-        {
-          logic: 'AND',
-          conditions: [
-            { field: 'contractType', op: 'IN', value: ['总承包合同', '施工分包合同'] },
-            { field: 'projectType', op: '=', value: '技改项目' },
-          ],
-        },
-      ]),
-      contractTypes: ['总承包合同', '施工分包合同'],
-      projectTypes: ['技改项目'],
-      status: 'enabled',
-      attachments: [
-        { id: 'cca-1', nodeId: 'n-1-5-1-2-1', docName: '总承包专项验收报告', type: '技改', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 30, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '总承包项目专用', templateFile: '总承包验收报告模板.docx', enabled: true },
-        { id: 'cca-2', nodeId: 'n-1-5-1-2-1', docName: '分包工程质量评定表', type: '技改', versionManaged: false, required: true, fileFormats: ['PDF'], fileSize: 15, fileSizeUnit: 'MB', fileCount: 5, archived: true, remark: '', templateFile: '', enabled: true },
-      ],
-    },
-    {
-      id: 'cc-2',
-      nodeId: 'n-1-5-1-2-1',
-      conditionName: '设备采购合同-设备验收要求',
-      priority: 20,
-      expression: makeExpr([
-        {
-          logic: 'AND',
-          conditions: [
-            { field: 'contractType', op: '=', value: '设备采购合同' },
-            { field: 'projectType', op: 'IN', value: ['技改项目', '基建项目'] },
-          ],
-        },
-      ]),
-      contractTypes: ['设备采购合同'],
-      projectTypes: ['技改项目', '基建项目'],
-      status: 'enabled',
-      attachments: [
-        { id: 'cca-3', nodeId: 'n-1-5-1-2-1', docName: '设备到货验收单', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '', templateFile: '设备到货验收单模板.docx', enabled: true },
-        { id: 'cca-4', nodeId: 'n-1-5-1-2-1', docName: '设备调试报告', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '含空载及负载调试数据', templateFile: '', enabled: true },
-        { id: 'cca-5', nodeId: 'n-1-5-1-2-1', docName: '随机技术文件', type: '多选', versionManaged: false, required: false, fileFormats: ['PDF', '压缩包(zip/rar/7z)'], fileSize: 100, fileSizeUnit: 'MB', fileCount: 10, archived: true, remark: '设备说明书、图纸、合格证等', templateFile: '', enabled: true },
-      ],
-    },
-  ],
-  'n-1-5-4-1-1': [
-    {
-      id: 'cc-3',
-      nodeId: 'n-1-5-4-1-1',
-      conditionName: '施工分包-超期申请附件要求',
-      priority: 10,
-      expression: makeExpr([
-        {
-          logic: 'AND',
-          conditions: [
-            { field: 'contractType', op: '=', value: '施工分包合同' },
-            { field: 'projectType', op: 'IN', value: ['技改项目', '维修项目'] },
-          ],
-        },
-      ]),
-      contractTypes: ['施工分包合同'],
-      projectTypes: ['技改项目', '维修项目'],
-      status: 'enabled',
-      attachments: [
-        { id: 'cca-6', nodeId: 'n-1-5-4-1-1', docName: '分包单位延期申请函', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '分包单位盖章确认', templateFile: '延期申请函模板.docx', enabled: true },
-        { id: 'cca-7', nodeId: 'n-1-5-4-1-1', docName: '总包单位审核意见', type: '多选', versionManaged: false, required: true, fileFormats: ['PDF', '图片(jpg/png/bmp)'], fileSize: 10, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '', templateFile: '', enabled: true },
-      ],
-    },
-    {
-      id: 'cc-4',
-      nodeId: 'n-1-5-4-1-1',
-      conditionName: '超期超过30天加强材料',
-      priority: 5,
-      expression: makeExpr([
-        {
-          logic: 'AND',
-          conditions: [
-            { field: 'overdueDays', op: '>', value: 30 },
-            { field: 'isOverdue', op: '=', value: true },
-          ],
-        },
-      ]),
-      status: 'enabled',
-      attachments: [
-        { id: 'cca-8', nodeId: 'n-1-5-4-1-1', docName: '超期专项分析报告', type: '多选', versionManaged: true, required: true, fileFormats: ['PDF', 'Word(doc/docx)'], fileSize: 20, fileSizeUnit: 'MB', fileCount: 3, archived: true, remark: '超期超过30天须附专项分析及赶工措施', templateFile: '超期专项分析报告模板.docx', enabled: true },
-        { id: 'cca-9', nodeId: 'n-1-5-4-1-1', docName: '赶工计划表', type: '多选', versionManaged: false, required: true, fileFormats: ['Excel(xls/xlsx)', 'PDF'], fileSize: 15, fileSizeUnit: 'MB', fileCount: 2, archived: true, remark: '', templateFile: '赶工计划表模板.xlsx', enabled: true },
-      ],
-    },
-  ],
   'n-1-4-1-1': [
     {
       id: 'cc-5',
@@ -795,10 +928,23 @@ export function loadArchiveConfigStore(): ArchiveConfigStore {
     return seed;
   }
   try {
+    localStorage.removeItem('pms_archive_config_v16');
+    localStorage.removeItem('pms_archive_config_v15');
+    localStorage.removeItem('pms_archive_config_v14');
+    localStorage.removeItem('pms_archive_config_v13');
+    localStorage.removeItem('pms_archive_config_v12');
+    localStorage.removeItem('pms_archive_config_v11');
+    localStorage.removeItem('pms_archive_config_v10');
+    localStorage.removeItem('pms_archive_config_v9');
+    localStorage.removeItem('pms_archive_config_v8');
+    localStorage.removeItem('pms_archive_config_v7');
+    localStorage.removeItem('pms_archive_config_v6');
+    localStorage.removeItem('pms_archive_config_v5');
+    localStorage.removeItem('pms_archive_config_v4');
     const raw = localStorage.getItem(ARCHIVE_CONFIG_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ArchiveConfigStore;
-      if (parsed?.nodes?.length) {
+      if (parsed?.nodes?.length && parsed.attachmentConfigs?.['n-1-2']?.length) {
         syncModuleExports(parsed);
         return parsed;
       }
@@ -1020,10 +1166,23 @@ export const JOINT_OPINION_SIGN_NODE_ID = 'n-plan-2';
 export const INITIATION_DECLARATION_NODE_ID = 'n-init-1';
 export const PROJECT_MEMBER_MANAGE_NODE_ID = 'n-2-1';
 export const ESTIMATE_FEE_SUPPLEMENT_NODE_ID = 'n-2-3';
+export const ENGINEERING_REQUIREMENT_NODE_ID = 'n-1-1';
+export const CONTRACT_DOCUMENT_NODE_ID = 'n-1-2';
+export const COMMENCEMENT_APPROVE_NODE_ID = 'n-1-4-1-1';
 export const SPORADIC_AGREEMENT_NODE_ID = 'n-sporadic-1';
 export const SPORADIC_PLAN_UPLOAD_NODE_ID = 'n-sporadic-2';
 export const SPORADIC_BUDGET_UPLOAD_NODE_ID = 'n-sporadic-budget';
 export const MEETING_MINUTES_NODE_ID = 'n-meeting-1';
+export const CONSTRUCTION_MEMBER_CHANGE_NODE_ID = 'n-participant-1-1';
+export const CONSTRUCTION_MEMBER_LEAVE_NODE_ID = 'n-participant-1-2';
+export const STOP_RESUME_APPLY_NODE_ID = 'n-1-4-2-1';
+export const EXEC_DELAY_APPLY_NODE_ID = 'n-1-4-3-1';
+export const EXEC_CHANGE_APPLY_NODE_ID = 'n-1-4-4-1';
+export const EXEC_PRICING_APPLY_NODE_ID = 'n-1-4-5-1';
+export const EXEC_HANDOVER_CONFIRM_NODE_ID = 'n-1-4-6-1';
+export const EXEC_PUNCHLIST_ACCEPT_NODE_ID = 'n-1-4-7-1';
+export const EXEC_PUNCHLIST_ISSUE_NODE_ID = 'n-1-4-7-2';
+export const EXEC_PUNCHLIST_RECHECK_NODE_ID = 'n-1-4-7-3';
 
 export function getPlanDeclarationAttachmentConfigs(majorType: string): AttachmentConfig[] {
   return getAttachmentConfigs(PLAN_DECLARATION_NODE_ID).filter((c) => {
@@ -1054,6 +1213,28 @@ export function getEstimateFeeSupplementAttachmentConfigs(): AttachmentConfig[] 
   return getAttachmentConfigs(ESTIMATE_FEE_SUPPLEMENT_NODE_ID).filter((c) => c.enabled);
 }
 
+/** 需求计划申报 · 需求新增/编辑附件 */
+export function getEngineeringRequirementAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(ENGINEERING_REQUIREMENT_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 合同资料管理 · 合同新增/编辑附件 */
+export function getContractDocumentAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(CONTRACT_DOCUMENT_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 合同执行 · 开工详情/申报附件 */
+export function getCommencementAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(COMMENCEMENT_APPROVE_NODE_ID).filter((c) => c.enabled);
+}
+
+export const START_ORDER_APPROVE_NODE_ID = 'n-1-4-1-1';
+
+/** 合同执行 · 开工令审批附件 */
+export function getStartOrderApproveAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(START_ORDER_APPROVE_NODE_ID).filter((c) => c.enabled);
+}
+
 export function getInitiationDeclarationAttachmentConfigs(majorType: string): AttachmentConfig[] {
   if (majorType === '新建' || majorType === '技改' || majorType === '营缮' || majorType === '零固') {
     return getAttachmentConfigs(INITIATION_DECLARATION_NODE_ID).filter((c) => {
@@ -1080,6 +1261,102 @@ export function getSporadicBudgetUploadAttachmentConfigs(): AttachmentConfig[] {
 /** 会议纪要固定节点附件配置（档案管理详情手动上传） */
 export function getMeetingMinutesAttachmentConfigs(): AttachmentConfig[] {
   return getAttachmentConfigs(MEETING_MINUTES_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 施工成员管理 · 关键岗位变更附件 */
+export function getConstructionMemberChangeAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(CONSTRUCTION_MEMBER_CHANGE_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 施工成员管理 · 请假申请附件 */
+export function getConstructionMemberLeaveAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(CONSTRUCTION_MEMBER_LEAVE_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 合同执行 · 停复工申请附件 */
+export function getStopResumeApplyAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(STOP_RESUME_APPLY_NODE_ID).filter((c) => c.enabled);
+}
+
+export function getDelayAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_DELAY_APPLY_NODE_ID).filter((c) => c.enabled);
+}
+
+export function getChangeAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_CHANGE_APPLY_NODE_ID).filter((c) => c.enabled);
+}
+
+export function getPricingAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_PRICING_APPLY_NODE_ID).filter((c) => c.enabled);
+}
+
+export function getHandoverAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_HANDOVER_CONFIRM_NODE_ID).filter((c) => c.enabled);
+}
+
+export function getPunchlistAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_PUNCHLIST_ACCEPT_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 尾项清单下发（甲方新增）附件 */
+export function getPunchlistIssueAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_PUNCHLIST_ISSUE_NODE_ID).filter((c) => c.enabled);
+}
+
+/** 尾项复查附件 */
+export function getPunchlistRecheckAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigs(EXEC_PUNCHLIST_RECHECK_NODE_ID).filter((c) => c.enabled);
+}
+
+export const SAFETY_ISSUE_CREATE_NODE_ID = 'n-3-1-1-1';
+export const SAFETY_ISSUE_RECHECK_NODE_ID = 'n-3-1-1-2';
+export const QUALITY_ISSUE_CREATE_NODE_ID = 'n-3-1-2-1';
+export const QUALITY_ISSUE_RECHECK_NODE_ID = 'n-3-1-2-2';
+
+function getAttachmentConfigsWithSeedFallback(nodeId: string): AttachmentConfig[] {
+  const fromStore = getAttachmentConfigs(nodeId).filter((c) => c.enabled);
+  if (fromStore.length > 0) return fromStore;
+  return (seedAttachmentConfigs[nodeId] || []).filter((c) => c.enabled);
+}
+
+export function getSafetyIssueCreateAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(SAFETY_ISSUE_CREATE_NODE_ID);
+}
+
+export function getSafetyIssueRecheckAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(SAFETY_ISSUE_RECHECK_NODE_ID);
+}
+
+export function getQualityIssueCreateAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(QUALITY_ISSUE_CREATE_NODE_ID);
+}
+
+export function getQualityIssueRecheckAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(QUALITY_ISSUE_RECHECK_NODE_ID);
+}
+
+export const PROJECT_COMPLETION_APPLY_NODE_ID = 'n-3-2-1';
+
+export function getProjectCompletionApplyAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(PROJECT_COMPLETION_APPLY_NODE_ID);
+}
+
+export const SUPPLEMENT_AGREEMENT_NODE_ID = 'n-1-2-1';
+
+export function getSupplementAgreementAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(SUPPLEMENT_AGREEMENT_NODE_ID);
+}
+
+export const AMOUNT_SUPPLEMENT_NODE_ID = 'n-1-2-2';
+
+export function getAmountSupplementAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(AMOUNT_SUPPLEMENT_NODE_ID);
+}
+
+export const BREACH_ASSESSMENT_CREATE_NODE_ID = 'n-participant-2-1';
+
+export function getBreachAssessmentCreateAttachmentConfigs(): AttachmentConfig[] {
+  return getAttachmentConfigsWithSeedFallback(BREACH_ASSESSMENT_CREATE_NODE_ID);
 }
 
 export const fileFormatOptions = [

@@ -1,7 +1,14 @@
 ﻿import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { getApplyById, getContractById, formatCurrency } from '@/mocks/contractExecutionMocks';
+import {
+  FormField,
+  FormSection,
+  FormViewItem,
+  formInputCls,
+  formRow2Cls,
+} from '@/components/feature/FormLayout';
+import { getApplyById, formatCurrency } from '@/mocks/contractExecutionMocks';
 
 interface AnchorSection {
   key: string;
@@ -22,7 +29,6 @@ export default function ContractExecutionApprovePage() {
   const mode = urlParams.get('mode') || 'pass';
 
   const apply = getApplyById(applyId);
-  const contract = getContractById(contractId);
 
   const [formData, setFormData] = useState({
     abnormalStartDate: apply?.abnormalStartDate || '',
@@ -114,80 +120,62 @@ export default function ContractExecutionApprovePage() {
             </button>
           </div>
 
-          {/* Basic Info */}
           <div ref={(el) => { sectionRefs.current['basic'] = el; }} data-section="basic" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-emerald-500" />
-              <span className="text-sm font-semibold text-slate-800">基础信息</span>
-            </div>
-            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              {/* Left Column */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">申请单号</span>
-                  <input type="text" value={apply?.applyNo || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">合同编号</span>
-                  <input type="text" value={apply?.contractNo || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">合同金额(元)</span>
-                  <input type="text" value={formatCurrency(apply?.contractAmount ?? 0)} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">异动开工时间</span>
-                  <input type="date" value={formData.abnormalStartDate} onChange={(e) => handleChange('abnormalStartDate', e.target.value)} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">施工图审查资料</span>
-                  <div className="flex items-center gap-2 flex-1">
-                    <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                      <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>
+            <FormSection title="基础信息" icon="ri-file-info-line" bodyClassName="p-5">
+              <div className={formRow2Cls}>
+                <FormViewItem label="申请单号" value={apply?.applyNo} />
+                <FormViewItem label="合同编号" value={apply?.contractNo} />
+                <FormViewItem label="合同金额(元)" value={formatCurrency(apply?.contractAmount ?? 0)} />
+                <FormViewItem label="建设单位" value={apply?.constructionUnit} />
+                <FormViewItem label="合同名称" value={apply?.contractName} fullWidth />
+                <FormViewItem label="承建单位" value={apply?.contractorUnit} />
+                <FormField label="异动开工时间">
+                  <input
+                    type="date"
+                    value={formData.abnormalStartDate}
+                    onChange={(e) => handleChange('abnormalStartDate', e.target.value)}
+                    className={formInputCls()}
+                  />
+                </FormField>
+                <FormField label="施工图审查资料">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer inline-flex items-center gap-1">
+                      <i className="ri-upload-cloud-line" />
                       上传文件
                     </button>
-                    <span className="text-xs text-slate-400">已上传 {formData.drawingReviewFiles.length} 个文件</span>
+                    <span className="text-xs text-steel-400">已上传 {formData.drawingReviewFiles.length} 个文件</span>
                   </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28 mt-1"><span className="text-red-500">*</span>合同内容</span>
-                  <textarea value={formData.contractContent} onChange={(e) => handleChange('contractContent', e.target.value)} rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="请输入合同内容" />
-                </div>
-              </div>
-              {/* Right Column */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">建设单位</span>
-                  <input type="text" value={apply?.constructionUnit || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">合同名称</span>
-                  <input type="text" value={apply?.contractName || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">承建单位</span>
-                  <input type="text" value={apply?.contractorUnit || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28">附件上传</span>
-                  <div className="flex items-center gap-2 flex-1">
-                    <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                      <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>
+                </FormField>
+                <FormField label="附件上传">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer inline-flex items-center gap-1">
+                      <i className="ri-upload-cloud-line" />
                       上传文件
                     </button>
-                    <span className="text-xs text-slate-400">已上传 {formData.attachmentFiles.length} 个文件</span>
+                    <span className="text-xs text-steel-400">已上传 {formData.attachmentFiles.length} 个文件</span>
                   </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28 mt-1">合同文本</span>
-                  <textarea value={apply?.contractText || ''} disabled rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-28 mt-1"><span className="text-red-500">*</span>审批意见</span>
-                  <textarea value={formData.approvalOpinion} onChange={(e) => handleChange('approvalOpinion', e.target.value)} rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder={mode === 'pass' ? '请输入审批通过意见' : '请输入退回意见'} />
-                </div>
+                </FormField>
+                <FormViewItem label="合同文本" value={apply?.contractText} multiline fullWidth />
+                <FormField label="合同内容" required topAlign fullWidth>
+                  <textarea
+                    value={formData.contractContent}
+                    onChange={(e) => handleChange('contractContent', e.target.value)}
+                    rows={3}
+                    className={formInputCls()}
+                    placeholder="请输入合同内容"
+                  />
+                </FormField>
+                <FormField label="审批意见" required topAlign fullWidth>
+                  <textarea
+                    value={formData.approvalOpinion}
+                    onChange={(e) => handleChange('approvalOpinion', e.target.value)}
+                    rows={3}
+                    className={formInputCls()}
+                    placeholder={mode === 'pass' ? '请输入审批通过意见' : '请输入退回意见'}
+                  />
+                </FormField>
               </div>
-            </div>
+            </FormSection>
           </div>
 
           {/* Checklist Table */}

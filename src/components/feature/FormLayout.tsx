@@ -57,14 +57,18 @@ export function FormSection({
   return (
     <div id={id} ref={sectionRef} className="bg-white rounded-lg border border-steel-200 overflow-hidden">
       <div
-        className="flex items-center gap-2.5 px-5 py-3.5"
+        className="flex items-center gap-2.5 px-5 py-3.5 flex-wrap"
         style={{ borderBottom: '1px solid #e8edf3', backgroundColor: '#fafbfd' }}
       >
         <div className="w-5 h-5 flex items-center justify-center flex-shrink-0">
           <i className={`${icon} ${iconColor}`} />
         </div>
-        <h3 className="text-sm font-semibold text-steel-800">{title}</h3>
-        {subtitle && <span className="text-xs text-steel-400 ml-1">{subtitle}</span>}
+        <h3 className="text-sm font-semibold text-steel-800 whitespace-nowrap">{title}</h3>
+        {subtitle && (
+          <span className="text-xs text-steel-400 ml-1 leading-relaxed flex-1 min-w-[12rem]">
+            {subtitle}
+          </span>
+        )}
       </div>
       <div className={bodyClassName}>{children}</div>
     </div>

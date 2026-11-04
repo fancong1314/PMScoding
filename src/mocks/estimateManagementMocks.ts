@@ -77,24 +77,26 @@ export interface EstimateApprovalFlowNode {
 
 /** 列表金额类字段表头说明（悬浮提示） */
 export const ESTIMATE_FIELD_TIPS: Record<string, string> = {
-  budgetAmount: '项目在年度计划 / 立项申报时填报的计划投资额',
-  preBudgetAmount: '可研批复的投资估算额，是项目投资决策的源头基线，立项通过时的金额',
-  actualBudgetAmount: '项目通过增补、调拨、减少后的最终金额（项目实际金额）',
-  originalContractAmount: '项目下全部合同签约金额合计',
+  budgetAmount: '项目立项申报时填报的计划投资额',
+  preBudgetAmount: '立项通过时的金额',
+  actualBudgetAmount: '项目通过增补、调拨、减少后的最终金额',
+  originalContractAmount: '立项项目下全部合同签约金额合计',
   revisedContractAmount: '全部合同变更、签证、补充协议、索赔累计增减额合计',
-  completedAmount: '竣工合同总额，即项目完工确认金额合计',
-  paidAmount: '全部合同累计成功支付金额',
-  settledAmount: '全部合同审定结算金额合计',
+  completedAmount: '状态为竣工的合同金额合计',
+  paidAmount: '立项项目下全部合同累计成功支付金额',
+  settledAmount: '立项项目下全部合同审定结算金额合计',
   accountedAmount: '财务已入账金额合计（含在建工程转固前入账）',
   fixedAmount: '已完成转固的资产价值合计',
-  occupy: '已占用金额占项目实际金额的比例，以及当前可用金额',
-  overrunRate: '合同偏差率 =（结算金额 − 立项批复金额）÷ 立项批复金额 × 100%',
+  occupiedAmount: '当前项目已经被需求/合同占用的金额',
+  availableAmount: '当前项目被需求/合同占用后剩余可用金额',
+  occupy: '当前项目已经被需求/合同占用的金额；以及被需求/合同占用后剩余可用金额',
+  overrunRate: '（项目结算总额 − 合同签订总额）÷ 合同签订总额 × 100%',
 };
 
-/** 合同偏差率 = (结算金额 - 立项批复金额) ÷ 立项批复金额 × 100% */
-export function calcOverrunRate(settledAmount: number, approvedAmount: number): number | null {
-  if (!approvedAmount || approvedAmount <= 0) return null;
-  return ((settledAmount - approvedAmount) / approvedAmount) * 100;
+/** 合同偏差率 = (项目结算总额 - 合同签订总额) ÷ 合同签订总额 × 100% */
+export function calcOverrunRate(settledAmount: number, contractSignedAmount: number): number | null {
+  if (!contractSignedAmount || contractSignedAmount <= 0) return null;
+  return ((settledAmount - contractSignedAmount) / contractSignedAmount) * 100;
 }
 
 export const estimateApprovalStatusMap: Record<EstimateApprovalStatus, { cls: string }> = {

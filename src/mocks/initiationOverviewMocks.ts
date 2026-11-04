@@ -43,7 +43,7 @@ export interface InitiationOverviewRecord {
   projectType: string;
   projectMajorType: string;
   approvalDate: string;
-  /** 立项总概算（万元） */
+  /** 立项申报金额（万元） */
   budgetAmount: number;
   /** 项目实际金额（万元） */
   actualAmount: number;

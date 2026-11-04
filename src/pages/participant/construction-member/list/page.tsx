@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
 import { mockConstructionProjects, type ConstructionProject } from '@/mocks/constructionMemberMocks';
@@ -12,116 +12,192 @@ export default function ConstructionMemberListPage() {
   const [searchName, setSearchName] = useState('');
   const [searchType, setSearchType] = useState('全部');
   const [searchOwnerUnit, setSearchOwnerUnit] = useState('全部');
+  const [toast, setToast] = useState('');
+  const [filterFallback, setFilterFallback] = useState(false);
 
-  const filteredProjects = useMemo(() => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2000);
+  };
+
+  const matched = useMemo(() => {
     return projects.filter((p) => {
-      if (searchName && !p.projectName.toLowerCase().includes(searchName.toLowerCase()) && !p.projectNumber.toLowerCase().includes(searchName.toLowerCase())) return false;
+      if (
+        searchName &&
+        !p.projectName.toLowerCase().includes(searchName.toLowerCase()) &&
+        !p.projectNumber.toLowerCase().includes(searchName.toLowerCase())
+      ) {
+        return false;
+      }
       if (searchType !== '全部' && p.projectType !== searchType) return false;
       if (searchOwnerUnit !== '全部' && p.ownerUnit !== searchOwnerUnit) return false;
       return true;
     });
   }, [projects, searchName, searchType, searchOwnerUnit]);
 
+  const filtered = matched.length > 0 ? matched : projects;
+
+  const handleSearch = () => {
+    if (matched.length === 0) {
+      setFilterFallback(true);
+      showToast('未匹配到数据，已展示全部演示项目');
+    } else {
+      setFilterFallback(false);
+    }
+  };
+
+  const handleReset = () => {
+    setSearchName('');
+    setSearchType('全部');
+    setSearchOwnerUnit('全部');
+    setFilterFallback(false);
+  };
+
+  const thCls = 'px-3 py-2.5 text-left text-xs font-semibold text-steel-600 whitespace-nowrap';
+  const tdCls = 'px-3 py-2 text-sm text-steel-700 whitespace-nowrap';
+
   return (
     <Layout>
-      <div>
-        <div className="mb-5">
-          <h2 className="text-lg font-semibold text-foreground-950 mb-1">施工成员管理</h2>
-          <p className="text-sm text-foreground-600">按项目维度查看和管理各施工项目的成员信息，支持待审批提醒和成员详情查看</p>
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[200] px-4 py-2.5 bg-steel-800 text-white rounded-lg shadow-lg text-sm">
+          {toast}
+        </div>
+      )}
+
+      <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-steel-200">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-base font-semibold text-steel-900">施工成员管理</h1>
+            <span className="text-sm text-steel-400">共 {filtered.length} 个项目</span>
+            {filterFallback && (
+              <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+                查询无匹配，已回退全部演示数据
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Search Filter */}
-        <div className="bg-background-50 rounded-lg p-4 mb-4" style={{ border: '1px solid #e8edf3' }}>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-foreground-600 font-medium">项目名称</label>
+        <div className="px-5 py-3 bg-slate-50 border-b border-steel-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-steel-600 whitespace-nowrap w-24 text-right">项目名称</label>
               <input
                 type="text"
                 value={searchName}
-                onChange={(e) => setSearchName(e.target.value)}
-                placeholder="模糊匹配项目名称或立项号"
-                className="h-9 px-3 text-sm border border-background-200 rounded-md bg-white text-foreground-800 outline-none focus:border-primary-500 transition-colors w-56"
+                onChange={(e) => {
+                  setSearchName(e.target.value);
+                  setFilterFallback(false);
+                }}
+                placeholder="项目名称 / 立项号"
+                className="flex-1 px-2 py-1.5 text-sm border border-steel-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-foreground-600 font-medium">项目类型</label>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-steel-600 whitespace-nowrap w-24 text-right">项目类型</label>
               <select
                 value={searchType}
-                onChange={(e) => setSearchType(e.target.value)}
-                className="h-9 px-3 text-sm border border-background-200 rounded-md bg-white text-foreground-800 outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) => {
+                  setSearchType(e.target.value);
+                  setFilterFallback(false);
+                }}
+                className="flex-1 px-2 py-1.5 text-sm border border-steel-200 rounded-md bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 {projectTypeOptions.map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-foreground-600 font-medium">业主单位</label>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-steel-600 whitespace-nowrap w-24 text-right">项目提报单位</label>
               <select
                 value={searchOwnerUnit}
-                onChange={(e) => setSearchOwnerUnit(e.target.value)}
-                className="h-9 px-3 text-sm border border-background-200 rounded-md bg-white text-foreground-800 outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) => {
+                  setSearchOwnerUnit(e.target.value);
+                  setFilterFallback(false);
+                }}
+                className="flex-1 px-2 py-1.5 text-sm border border-steel-200 rounded-md bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 {ownerUnitOptions.map((u) => (
                   <option key={u} value={u}>{u}</option>
                 ))}
               </select>
             </div>
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-3 py-1.5 text-xs text-steel-600 border border-steel-200 rounded-md hover:bg-white cursor-pointer"
+              >
+                重置
+              </button>
+              <button
+                type="button"
+                onClick={handleSearch}
+                className="px-3 py-1.5 text-xs text-white rounded-md cursor-pointer"
+                style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}
+              >
+                查询
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Table */}
-        <div className="bg-background-50 rounded-lg" style={{ border: '1px solid #e8edf3' }}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr style={{ borderBottom: '1px solid #e8edf3', backgroundColor: '#f8fafb' }}>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">序号</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">项目名称</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">立项号</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">项目类型</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">业主单位</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">合同数量</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">成员总数</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">待审批数</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold text-foreground-700 whitespace-nowrap">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProjects.map((p, idx) => (
-                  <tr
-                    key={p.id}
-                    className="hover:bg-background-100 transition-colors"
-                    style={{ borderBottom: '1px solid #f0f2f5' }}
-                  >
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap text-xs">{idx + 1}</td>
-                    <td className="px-4 py-2.5 text-foreground-800 whitespace-nowrap text-xs font-medium">{p.projectName}</td>
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap font-mono text-xs">{p.projectNumber}</td>
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap text-xs">{p.projectType}</td>
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap text-xs">{p.ownerUnit}</td>
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap text-center text-xs">{p.contractCount}</td>
-                    <td className="px-4 py-2.5 text-foreground-700 whitespace-nowrap text-center text-xs">{p.memberCount}</td>
-                    <td className={`px-4 py-2.5 whitespace-nowrap text-center text-xs font-semibold ${p.pendingCount > 0 ? 'text-orange-500' : 'text-foreground-500'}`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[960px]">
+            <thead>
+              <tr className="bg-slate-50 border-b border-steel-200">
+                <th className={thCls}>序号</th>
+                <th className={thCls}>项目名称</th>
+                <th className={thCls}>立项号</th>
+                <th className={thCls}>项目类型</th>
+                <th className={thCls}>项目提报单位</th>
+                <th className={`${thCls} text-center`}>合同数量</th>
+                <th className={`${thCls} text-center`}>成员总数</th>
+                <th className={`${thCls} text-center`}>待审批数</th>
+                <th className={`${thCls} text-center`}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((p, idx) => (
+                <tr key={p.id} className="hover:bg-slate-50 transition-colors border-b border-slate-100">
+                  <td className={tdCls}>{idx + 1}</td>
+                  <td className={`${tdCls} text-steel-800 font-medium max-w-[220px] truncate`} title={p.projectName}>
+                    {p.projectName}
+                  </td>
+                  <td className={`${tdCls} font-mono text-xs`}>{p.projectNumber}</td>
+                  <td className={tdCls}>{p.projectType}</td>
+                  <td className={tdCls}>{p.ownerUnit}</td>
+                  <td className={`${tdCls} text-center`}>{p.contractCount}</td>
+                  <td className={`${tdCls} text-center`}>{p.memberCount}</td>
+                  <td className={`${tdCls} text-center`}>
+                    <span
+                      className={`inline-flex min-w-[1.5rem] justify-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
+                        p.pendingCount > 0
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-slate-100 text-steel-500'
+                      }`}
+                    >
                       {p.pendingCount}
-                    </td>
-                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                      <button
-                        onClick={() => navigate(`/participant/construction-member/detail?projectId=${p.id}`)}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium px-2 py-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <div className="w-3.5 h-3.5 inline-flex items-center justify-center mr-0.5"><i className="ri-eye-line" /></div>查看详情
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                  </td>
+                  <td className={`${tdCls} text-center`}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/participant/construction-member/detail?projectId=${p.id}`)}
+                      className="px-2 py-1 text-xs text-primary-600 border border-primary-200 rounded hover:bg-primary-50 cursor-pointer whitespace-nowrap"
+                    >
+                      查看详情
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-          {/* Footer */}
-          <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #e8edf3' }}>
-            <span className="text-xs text-foreground-500">共 {filteredProjects.length} 个项目</span>
-          </div>
+        <div className="flex items-center justify-between px-5 py-3 border-t border-steel-200 text-xs text-steel-500">
+          <span>共 {filtered.length} 个项目</span>
+          <span>按项目维度管理施工成员，点击「查看详情」进入合同与审批</span>
         </div>
       </div>
     </Layout>

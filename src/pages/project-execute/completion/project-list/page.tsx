@@ -1,209 +1,361 @@
-﻿import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+﻿import { useMemo, useState } from 'react';
 import Layout from '@/components/feature/Layout';
-import { completionProjects, projectTypes, ownerUnits } from '@/mocks/completionAcceptanceMocks';
-
-const inputCls = 'w-full px-3 py-2 text-sm border border-steel-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-slate-50';
+import CompletionApplyModal, {
+  type CompletionModalMode,
+} from '../components/CompletionApplyModal';
+import {
+  canApplyCompletion,
+  formatContractCompleteRatio,
+  getCompletionApplicationByProjectId,
+  nowApplyTime,
+  projectCompletionList,
+  projectRunStatusMap,
+  upsertCompletionApplication,
+  type ProjectCompletionApplication,
+  type ProjectCompletionItem,
+} from '@/mocks/projectCompletionMocks';
 
 export default function CompletionProjectListPage() {
-  const navigate = useNavigate();
+  const [records, setRecords] = useState<ProjectCompletionItem[]>(() => [...projectCompletionList]);
+  const [keyword, setKeyword] = useState('');
+  const [runStatus, setRunStatus] = useState('');
+  const [completionStatus, setCompletionStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(10);
+  const [toast, setToast] = useState('');
+  const [fallback, setFallback] = useState(false);
 
-  const [searchProjectNo, setSearchProjectNo] = useState('');
-  const [searchProjectName, setSearchProjectName] = useState('');
-  const [searchPlanNo, setSearchPlanNo] = useState('');
-  const [searchProjectType, setSearchProjectType] = useState('');
-  const [searchOwnerUnit, setSearchOwnerUnit] = useState('');
-  const [approvalDateFrom, setApprovalDateFrom] = useState('');
-  const [approvalDateTo, setApprovalDateTo] = useState('');
-  const [searchStatus, setSearchStatus] = useState('');
-  const [completionDateFrom, setCompletionDateFrom] = useState('');
-  const [completionDateTo, setCompletionDateTo] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<CompletionModalMode>('create');
+  const [activeProject, setActiveProject] = useState<ProjectCompletionItem | null>(null);
+  const [activeApp, setActiveApp] = useState<ProjectCompletionApplication | null>(null);
+  const [, setAppTick] = useState(0);
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const filtered = useMemo(() => {
-    return completionProjects
-      .filter((p) => {
-        if (searchProjectNo && !p.projectNo.toLowerCase().includes(searchProjectNo.toLowerCase())) return false;
-        if (searchProjectName && !p.projectName.toLowerCase().includes(searchProjectName.toLowerCase())) return false;
-        if (searchPlanNo && !p.planNo.toLowerCase().includes(searchPlanNo.toLowerCase())) return false;
-        if (searchProjectType && p.projectType !== searchProjectType) return false;
-        if (searchOwnerUnit && p.ownerUnit !== searchOwnerUnit) return false;
-        if (approvalDateFrom && p.approvalDate < approvalDateFrom) return false;
-        if (approvalDateTo && p.approvalDate > approvalDateTo) return false;
-        return true;
-      })
-      .sort((a, b) => b.approvalDate.localeCompare(a.approvalDate));
-  }, [searchProjectNo, searchProjectName, searchPlanNo, searchProjectType, searchOwnerUnit, approvalDateFrom, approvalDateTo]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-  const handleReset = () => {
-    setSearchProjectNo('');
-    setSearchProjectName('');
-    setSearchPlanNo('');
-    setSearchProjectType('');
-    setSearchOwnerUnit('');
-    setApprovalDateFrom('');
-    setApprovalDateTo('');
-    setSearchStatus('');
-    setCompletionDateFrom('');
-    setCompletionDateTo('');
-    setCurrentPage(1);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
   };
 
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val);
+  const matched = useMemo(() => {
+    return records.filter((p) => {
+      if (runStatus && p.runStatus !== runStatus) return false;
+      if (completionStatus === '已竣工' && p.completionStatus !== '已竣工') return false;
+      if (completionStatus === '未竣工' && p.completionStatus === '已竣工') return false;
+      if (!keyword.trim()) return true;
+      const q = keyword.trim();
+      return (
+        p.projectName.includes(q) ||
+        p.approvalNo.includes(q) ||
+        p.reportDept.includes(q) ||
+        p.managerName.includes(q) ||
+        p.implementDept.includes(q)
+      );
+    });
+  }, [records, keyword, runStatus, completionStatus]);
+
+  const list = matched.length > 0 ? matched : records;
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  const paginated = list.slice((page - 1) * pageSize, page * pageSize);
+
+  const handleSearch = () => {
+    setPage(1);
+    if (matched.length === 0) {
+      setFallback(true);
+      showToast('未匹配到数据，已展示全部演示项目');
+    } else {
+      setFallback(false);
+    }
+  };
+
+  const refreshApp = (projectId: string) => {
+    setActiveApp(getCompletionApplicationByProjectId(projectId) || null);
+    setAppTick((t) => t + 1);
+  };
+
+  const openApply = (p: ProjectCompletionItem) => {
+    if (!canApplyCompletion(p)) {
+      showToast(p.runStatus === '终止' ? '项目已终止，不可发起竣工申请' : '项目已竣工，不可重复申请');
+      return;
+    }
+    setActiveProject(p);
+    setActiveApp(null);
+    setModalMode('create');
+    setModalOpen(true);
+  };
+
+  const openDetail = (p: ProjectCompletionItem) => {
+    const app = getCompletionApplicationByProjectId(p.id);
+    if (!app) {
+      showToast('该项目暂无竣工申请记录');
+      return;
+    }
+    setActiveProject(p);
+    setActiveApp(app);
+    setModalMode('view');
+    setModalOpen(true);
+  };
+
+  const handleSubmit = (data: {
+    completeDate: string;
+    completeDesc: string;
+    remark: string;
+    attachments: Record<string, string[]>;
+    applicant: string;
+    applyTime: string;
+  }) => {
+    if (!activeProject) return;
+    const existing = getCompletionApplicationByProjectId(activeProject.id);
+    const app: ProjectCompletionApplication = {
+      id: existing?.id || `pca-${activeProject.id}`,
+      projectId: activeProject.id,
+      projectName: activeProject.projectName,
+      approvalNo: activeProject.approvalNo,
+      actualAmountYuan: activeProject.actualAmountYuan,
+      projectType: activeProject.projectType,
+      implementDept: activeProject.implementDept,
+      applicant: data.applicant,
+      applyTime: data.applyTime || nowApplyTime(),
+      completeDate: data.completeDate,
+      completeDesc: data.completeDesc,
+      remark: data.remark,
+      attachments: data.attachments,
+      status: '已竣工',
+    };
+    upsertCompletionApplication(app);
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === activeProject.id
+          ? { ...r, completionStatus: '已竣工', projectCompleteDate: data.completeDate }
+          : r,
+      ),
+    );
+    setModalOpen(false);
+    showToast(modalMode === 'edit' ? '竣工申请已修改' : '竣工申请已提交');
+  };
+
+  const thCls = 'px-3 py-2.5 text-left text-xs font-semibold text-steel-600 whitespace-nowrap';
+  const tdCls = 'px-3 py-2.5 text-sm text-steel-700';
 
   return (
     <Layout>
-      <div className="space-y-4">
+      <div className="bg-white rounded-lg border border-steel-200 p-5 space-y-4">
         <div>
           <h1 className="text-lg font-semibold text-steel-900">项目交竣工申请</h1>
-          <p className="text-xs text-steel-400 mt-0.5">管理项目交竣工申请，查看项目列表并进入交竣工申请流程</p>
+          <p className="text-xs text-steel-400 mt-0.5">按项目发起竣工申请、查看与修改竣工资料</p>
         </div>
 
-        {/* Search */}
-        <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">
-          <div className="grid grid-cols-4 gap-x-4 gap-y-3">
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">立项号</label>
-              <input type="text" value={searchProjectNo} onChange={(e) => setSearchProjectNo(e.target.value)} placeholder="模糊查询" className={inputCls} />
+        <div className="rounded-lg border border-steel-200 bg-slate-50/60 p-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="flex items-center gap-2 md:col-span-1">
+              <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right">关键词</label>
+              <input
+                value={keyword}
+                onChange={(e) => {
+                  setKeyword(e.target.value);
+                  setFallback(false);
+                }}
+                placeholder="项目名称 / 立项号 / 部门 / 负责人"
+                className="w-full px-3 py-2 text-sm border border-steel-200 rounded-md bg-white"
+              />
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">项目名称</label>
-              <input type="text" value={searchProjectName} onChange={(e) => setSearchProjectName(e.target.value)} placeholder="模糊查询" className={inputCls} />
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">年度计划号</label>
-              <input type="text" value={searchPlanNo} onChange={(e) => setSearchPlanNo(e.target.value)} placeholder="模糊查询" className={inputCls} />
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">项目类型</label>
-              <select value={searchProjectType} onChange={(e) => setSearchProjectType(e.target.value)} className={inputCls + ' cursor-pointer'}>
+              <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right">运行状态</label>
+              <select
+                value={runStatus}
+                onChange={(e) => {
+                  setRunStatus(e.target.value);
+                  setFallback(false);
+                }}
+                className="w-full px-3 py-2 text-sm border border-steel-200 rounded-md bg-white cursor-pointer"
+              >
                 <option value="">全部</option>
-                {projectTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                <option value="正常">正常</option>
+                <option value="暂停">暂停</option>
+                <option value="终止">终止</option>
               </select>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">业主单位</label>
-              <select value={searchOwnerUnit} onChange={(e) => setSearchOwnerUnit(e.target.value)} className={inputCls + ' cursor-pointer'}>
+              <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right">竣工状态</label>
+              <select
+                value={completionStatus}
+                onChange={(e) => {
+                  setCompletionStatus(e.target.value);
+                  setFallback(false);
+                }}
+                className="w-full px-3 py-2 text-sm border border-steel-200 rounded-md bg-white cursor-pointer"
+              >
                 <option value="">全部</option>
-                {ownerUnits.map((u) => <option key={u} value={u}>{u}</option>)}
+                <option value="未竣工">未竣工</option>
+                <option value="已竣工">已竣工</option>
               </select>
-            </div>
-            <div className="flex items-center gap-2 col-span-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-16 text-right">立项日期</label>
-              <input type="date" value={approvalDateFrom} onChange={(e) => setApprovalDateFrom(e.target.value)} className={inputCls} style={{ width: '150px' }} />
-              <span className="text-steel-400 text-sm">~</span>
-              <input type="date" value={approvalDateTo} onChange={(e) => setApprovalDateTo(e.target.value)} className={inputCls} style={{ width: '150px' }} />
             </div>
           </div>
           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-steel-100">
-            <button onClick={() => { setCurrentPage(1); }} className="flex items-center gap-1.5 px-5 py-2 text-sm text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap" style={{ backgroundColor: '#10b981' }}>
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-search-line" /></div>查询
+            <button
+              type="button"
+              onClick={handleSearch}
+              className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}
+            >
+              查询
             </button>
-            <button onClick={handleReset} className="flex items-center gap-1.5 px-4 py-2 text-sm text-steel-500 border border-steel-200 rounded-md hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-refresh-line" /></div>重置
+            <button
+              type="button"
+              onClick={() => {
+                setKeyword('');
+                setRunStatus('');
+                setCompletionStatus('');
+                setPage(1);
+                setFallback(false);
+              }}
+              className="px-4 py-1.5 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-white cursor-pointer"
+            >
+              重置
             </button>
+            {fallback && <span className="text-xs text-amber-700">未匹配到数据，已展示全部演示项目</span>}
           </div>
         </div>
 
-        {/* General Actions */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/project-execute/completion/tech-renovation')}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm text-amber-700 border border-amber-300 rounded-md hover:bg-amber-50 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-file-list-3-line" /></div>技改类竣工项目清单
-          </button>
-        </div>
-
-        {/* Table */}
-        <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-steel-100">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-steel-700 font-medium">项目列表</span>
-              <span className="text-xs text-steel-400">共 {filtered.length} 条</span>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left" style={{ minWidth: '1800px' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e8edf3' }}>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap w-12">序号</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">立项号</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">年度计划号</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '240px' }}>项目名称</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">项目类型</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">立项金额(元)</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">预立项金额(元)</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">实际立项金额(元)</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">原始合同金额(元)</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">修正合同金额(元)</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">立项日期</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">专业主管单位</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">业主单位</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">项目负责人</th>
-                  <th className="px-3 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap sticky right-0 bg-slate-50 text-center" style={{ borderLeft: '1px solid #e8edf3', minWidth: '140px' }}>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginated.map((p, idx) => (
-                  <tr key={p.id} className="border-b border-steel-100 hover:bg-slate-50 transition-colors">
-                    <td className="px-3 py-3 text-sm text-steel-500">{(currentPage - 1) * pageSize + idx + 1}</td>
-                    <td className="px-3 py-3 text-sm text-primary-600 font-mono whitespace-nowrap">{p.projectNo}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 font-mono whitespace-nowrap">{p.planNo}</td>
-                    <td className="px-3 py-3 text-sm text-steel-700">{p.projectName}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 whitespace-nowrap">{p.projectType}</td>
-                    <td className="px-3 py-3 text-sm text-steel-700 font-mono whitespace-nowrap text-right">{formatCurrency(p.approvalAmount)}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 font-mono whitespace-nowrap text-right">{formatCurrency(p.preApprovalAmount)}</td>
-                    <td className="px-3 py-3 text-sm text-steel-700 font-mono whitespace-nowrap text-right">{formatCurrency(p.actualApprovalAmount)}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 font-mono whitespace-nowrap text-right">{formatCurrency(p.originalContractAmount)}</td>
-                    <td className="px-3 py-3 text-sm text-steel-700 font-mono whitespace-nowrap text-right">{formatCurrency(p.adjustedContractAmount)}</td>
-                    <td className="px-3 py-3 text-sm text-steel-500 whitespace-nowrap">{p.approvalDate}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 whitespace-nowrap">{p.proDept}</td>
-                    <td className="px-3 py-3 text-sm text-steel-600 whitespace-nowrap">{p.ownerUnit}</td>
-                    <td className="px-3 py-3 text-sm text-steel-700 whitespace-nowrap">{p.projectManager}</td>
-                    <td className="px-3 py-3 sticky right-0 bg-white" style={{ borderLeft: '1px solid #e8edf3' }}>
-                      <button
-                        onClick={() => navigate(`/project-execute/completion/application-list?projectNo=${p.projectNo}&planNo=${p.planNo}&projectName=${encodeURIComponent(p.projectName)}`)}
-                        className="px-3 py-1.5 text-xs text-primary-700 border border-primary-200 rounded-md hover:bg-primary-50 cursor-pointer whitespace-nowrap"
-                      >
-                        交竣工申请
-                      </button>
+        <div className="overflow-x-auto border border-steel-200 rounded-lg">
+          <table className="w-full text-sm min-w-[1280px]">
+            <thead className="bg-slate-50">
+              <tr className="border-b border-steel-200">
+                <th className={`${thCls} w-14`}>序号</th>
+                <th className={thCls}>项目名称</th>
+                <th className={thCls}>立项号</th>
+                <th className={thCls}>项目类型</th>
+                <th className={thCls}>立项日期</th>
+                <th className={thCls}>项目提报部门</th>
+                <th className={thCls}>项目负责人</th>
+                <th className={thCls}>实施主管部门</th>
+                <th className={thCls}>项目竣工时间</th>
+                <th className={`${thCls} text-center`}>合同竣工数</th>
+                <th className={thCls}>状态</th>
+                <th className={`${thCls} text-center`}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginated.map((p, idx) => {
+                const st = projectRunStatusMap[p.runStatus];
+                const canApply = canApplyCompletion(p);
+                return (
+                  <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className={`${tdCls} text-steel-500`}>{(page - 1) * pageSize + idx + 1}</td>
+                    <td className={tdCls}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => openDetail(p)}
+                          className="text-sky-600 hover:underline cursor-pointer font-medium text-left"
+                        >
+                          {p.projectName}
+                        </button>
+                        {p.runStatus !== '正常' && (
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] border ${st.bg} ${st.color}`}
+                          >
+                            {st.label}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className={`${tdCls} font-mono`}>{p.approvalNo}</td>
+                    <td className={tdCls}>{p.projectType}</td>
+                    <td className={tdCls}>{p.approvalDate}</td>
+                    <td className={tdCls}>{p.reportDept}</td>
+                    <td className={tdCls}>
+                      {p.managerName}
+                      <span className="text-steel-400">（{p.managerPhone}）</span>
+                    </td>
+                    <td className={tdCls}>{p.implementDept}</td>
+                    <td className={tdCls}>{p.projectCompleteDate || '—'}</td>
+                    <td className={`${tdCls} text-center text-sky-600 font-medium`}>
+                      {formatContractCompleteRatio(p.completedContractCount, p.totalContractCount)}
+                    </td>
+                    <td className={tdCls}>
+                      {p.completionStatus === '已竣工' ? (
+                        <span className="text-steel-800">已竣工</span>
+                      ) : (
+                        <span className="text-steel-400">—</span>
+                      )}
+                    </td>
+                    <td className={`${tdCls} text-center`}>
+                      <div className="inline-flex items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={!canApply}
+                          onClick={() => openApply(p)}
+                          className={`text-sm cursor-pointer ${
+                            canApply
+                              ? 'text-sky-600 hover:underline'
+                              : 'text-steel-300 cursor-not-allowed'
+                          }`}
+                        >
+                          竣工申请
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openDetail(p)}
+                          className="text-sm text-sky-600 hover:underline cursor-pointer"
+                        >
+                          详情
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
-        {/* Pagination */}
-        {filtered.length > 0 && (
-          <div className="flex items-center justify-between bg-white rounded-lg border border-steel-200 px-4 py-3">
-            <div className="flex items-center gap-3 text-sm text-steel-500">
-              <span>共 <span className="font-medium text-steel-700">{filtered.length}</span> 条</span>
-              <span>第 <span className="font-medium text-steel-700">{currentPage}</span>/{totalPages} 页</span>
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }} className="px-2 py-1 text-sm border border-steel-200 rounded-md cursor-pointer focus:outline-none">
-                <option value={10}>10条/页</option><option value={20}>20条/页</option><option value={50}>50条/页</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-1">
-              <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="w-8 h-8 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs">首页</button>
-              <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-8 h-8 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"><i className="ri-arrow-left-s-line" /></button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).slice(Math.max(0, currentPage - 3), Math.min(totalPages, currentPage + 2)).map((p) => (
-                <button key={p} onClick={() => setCurrentPage(p)} className={`w-8 h-8 flex items-center justify-center rounded-md text-sm transition-colors cursor-pointer ${currentPage === p ? 'text-white' : 'border border-steel-200 text-steel-600 hover:bg-slate-50'}`} style={currentPage === p ? { background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' } : undefined}>{p}</button>
-              ))}
-              <button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="w-8 h-8 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"><i className="ri-arrow-right-s-line" /></button>
-              <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages} className="w-8 h-8 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs">末页</button>
-            </div>
+        <div className="flex items-center justify-between text-sm text-steel-500">
+          <span>
+            共 {list.length} 条 · 第 {page}/{totalPages} 页
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page === 1}
+              onClick={() => setPage((v) => Math.max(1, v - 1))}
+              className="px-3 py-1 border border-steel-200 rounded-md disabled:opacity-40 cursor-pointer"
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              disabled={page === totalPages}
+              onClick={() => setPage((v) => Math.min(totalPages, v + 1))}
+              className="px-3 py-1 border border-steel-200 rounded-md disabled:opacity-40 cursor-pointer"
+            >
+              下一页
+            </button>
           </div>
-        )}
+        </div>
       </div>
+
+      <CompletionApplyModal
+        open={modalOpen}
+        mode={modalMode}
+        project={activeProject}
+        application={activeApp}
+        onClose={() => setModalOpen(false)}
+        onSubmit={handleSubmit}
+        onEdit={
+          modalMode === 'view' && activeProject && activeProject.runStatus !== '终止'
+            ? () => {
+                if (activeProject) refreshApp(activeProject.id);
+                setModalMode('edit');
+              }
+            : undefined
+        }
+      />
+
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-800 text-white text-sm rounded-lg shadow-lg">
+          {toast}
+        </div>
+      )}
     </Layout>
   );
 }

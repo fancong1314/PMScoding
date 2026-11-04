@@ -33,7 +33,7 @@ const DEFAULT_COLUMNS: ColumnDef[] = [
   { id: 'implementUnit', label: '实施主管单位', visible: false, width: 120 },
   { id: 'professionalUnit', label: '专业主管单位', visible: false, width: 120 },
   { id: 'projectCategory', label: '项目类别', visible: true, width: 100 },
-  { id: 'budgetAmount', label: '立项总概算(万元)', visible: true, width: 140 },
+  { id: 'budgetAmount', label: '立项申报金额（万元）', visible: true, width: 140 },
   { id: 'declareFee', label: '申报费用(万元)', visible: false, width: 120 },
   { id: 'isCapitalOverhaul', label: '是否资本性营缮', visible: false, width: 120 },
   { id: 'argumentApplyNo', label: '论证申请单号', visible: false, width: 130 },
@@ -89,7 +89,7 @@ export default function OfficePrelimReviewPage() {
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const { columns, resetColumns, toggleVisible, reorderColumns } =
-    useColumnConfig('init-office-prelim-cols-v3', DEFAULT_COLUMNS);
+    useColumnConfig('init-office-prelim-cols-v4', DEFAULT_COLUMNS);
 
   useEffect(() => {
     localStorage.setItem(PRELIM_STORAGE_KEY, JSON.stringify(records));

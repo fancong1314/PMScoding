@@ -145,7 +145,7 @@ export default function ProjectApprovalListPage() {
                     项目名称
                   </th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">立项号</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">建设单位</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">项目提报单位</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">项目类型</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">项目经理</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '180px' }}>完成比例</th>

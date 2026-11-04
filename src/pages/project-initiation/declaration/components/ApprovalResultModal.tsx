@@ -137,6 +137,10 @@ export default function ApprovalResultModal({ open, plan: planRaw, approvalRecor
                     <span className="text-sm text-slate-500">是否报批报建</span>
                     <span className="text-sm font-medium text-slate-800">{plan.needApprovalPermit || '—'}</span>
                   </div>
+                  <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
+                    <span className="text-sm text-slate-500">是否成立指挥部</span>
+                    <span className="text-sm font-medium text-slate-800">{plan.hasHeadquarters || '—'}</span>
+                  </div>
                   {(plan.isInPlanProject === '是' || !!plan.annualPlanNo) && (
                     <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
                       <span className="text-sm text-slate-500">年度计划号</span>
@@ -156,6 +160,10 @@ export default function ApprovalResultModal({ open, plan: planRaw, approvalRecor
                   <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
                     <span className="text-sm text-slate-500">是否报批报建</span>
                     <span className="text-sm font-medium text-slate-800">{plan.needApprovalPermit || '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
+                    <span className="text-sm text-slate-500">是否成立指挥部</span>
+                    <span className="text-sm font-medium text-slate-800">{plan.hasHeadquarters || '—'}</span>
                   </div>
                   {(plan.isInPlanProject === '是' || !!plan.annualPlanNo) && (
                     <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
@@ -200,7 +208,7 @@ export default function ApprovalResultModal({ open, plan: planRaw, approvalRecor
               </div>
               <div className="flex items-center justify-between py-1.5 px-3 rounded bg-white">
                 <span className="text-sm text-slate-500">
-                  {plan.projectMajorType === '营缮' ? '项目计划金额' : '立项总概算'}
+                  {plan.projectMajorType === '营缮' ? '项目计划金额' : '立项申报金额（万元）'}
                 </span>
                 <span className="text-sm font-semibold text-slate-800">{plan.budgetAmount.toFixed(2)} 万元</span>
               </div>

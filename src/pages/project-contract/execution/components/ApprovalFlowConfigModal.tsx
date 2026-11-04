@@ -309,7 +309,7 @@ export default function ApprovalFlowConfigModal({ onClose, onConfirm, defaultTit
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <input type="text" value={group.name} readOnly className="px-3 py-1.5 text-sm border border-amber-300 rounded-md bg-white text-slate-800 w-40" />
-                                  <select value={group.relation} readOnly className="px-3 py-1.5 text-sm border border-amber-300 rounded-md bg-white text-slate-800">
+                                  <select value={group.relation} disabled className="px-3 py-1.5 text-sm border border-amber-300 rounded-md bg-white text-slate-800">
                                     <option value="AND">且(AND)</option>
                                     <option value="OR">或(OR)</option>
                                   </select>

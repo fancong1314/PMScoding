@@ -85,13 +85,13 @@ export function validateCostEstimate(data: Partial<ProjectPlan>): Record<string,
     equipmentFee: feeAmount(data, 'equipmentFee'),
     otherFee: feeAmount(data, 'otherFee'),
   });
-  if (total <= 0) e.budgetAmount = '项目预算金额须大于 0，请填写各项费用';
+  if (total <= 0) e.budgetAmount = '立项申报金额须大于 0，请填写各项费用';
 
   const isInPlan = (data.isInPlanProject || '否') === '是';
   if (isInPlan) {
     const summary = resolvePlanAmountSummary(data.annualPlanId, data.annualPlanNo);
     if (summary && total > summary.availableAmount + 1e-9) {
-      e.budgetAmount = '项目预算费用不能超过计划可用金额';
+      e.budgetAmount = '立项申报金额不能超过计划可用金额';
     }
   }
   return e;
@@ -257,12 +257,12 @@ export default function CostEstimateSection({
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="text-sm font-semibold whitespace-nowrap" style={{ color: '#ea580c' }}>
-            项目预算金额（万元）：{fmt(total)} 万元
+            立项申报金额（万元）：{fmt(total)} 万元
           </div>
           {(exceedAvailable || errors.budgetAmount) && (
             <p className="text-xs text-red-500 flex items-center gap-1">
               <i className="ri-error-warning-line" />
-              {errors.budgetAmount || '项目预算费用不能超过计划可用金额'}
+              {errors.budgetAmount || '立项申报金额不能超过计划可用金额'}
             </p>
           )}
         </div>

@@ -8,12 +8,33 @@
   contractType: string;
   businessUnit: string;
   constructionUnit: string;
+  /** 合同供应商编号 */
+  constructionUnitNo: string;
+  supervisorUnit: string;
+  /** 监理单位编号 */
+  supervisorUnitNo: string;
   totalIssues: number;
   resolvedIssues: number;
   pendingIssues: number;
-  totalDeductionScore: number;
+  /** 考核金额合计（元） */
+  totalAssessmentAmount: number;
   createDate: string;
 }
+
+/** 名称+编号拼接展示，如：江苏金恒013241234 */
+export function formatPartyDisplay(name: string, code: string) {
+  return `${name || ''}${code || ''}`.trim() || '—';
+}
+
+export type AssessmentPaymentMethod = '进度款中扣除' | '财务缴纳' | '其他' | '';
+
+/** 考核款缴纳状态（列表展示供应商是否缴纳） */
+export type AssessmentPaymentStatus = '未缴纳' | '已缴纳' | '';
+
+export const assessmentPaymentStatusStyle: Record<Exclude<AssessmentPaymentStatus, ''>, string> = {
+  未缴纳: 'bg-amber-50 text-amber-700 border border-amber-200',
+  已缴纳: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+};
 
 export interface Issue {
   id: string;
@@ -23,23 +44,46 @@ export interface Issue {
   initiator: string;
   initiatorUnit: string;
   createTime: string;
+  /** 检查人（默认发起人，可修改） */
+  checker: string;
+  /** 检查时间（默认当前，可修改） */
+  checkTime: string;
   issueLevel: string;
   deadline: string;
   description: string;
+  /** 建议整改措施（非必填） */
+  suggestedMeasures: string;
+  /** 是否考核 */
+  needAssessment: boolean;
+  /** 考核金额（元） */
+  assessmentAmount: number;
+  /** 考核原因（是否考核=是时必填） */
+  assessmentReason: string;
+  /** 考核款缴纳截至时间 */
+  assessmentPayDeadline: string;
+  /** 考核款缴纳状态 */
+  assessmentPaymentStatus: AssessmentPaymentStatus;
   status: string;
   contractId: string;
   contractName: string;
   contractNo: string;
   contractType: string;
   constructionUnit: string;
+  constructionUnitNo: string;
   supervisorUnit: string;
+  supervisorUnitNo: string;
   discoverDate: string;
   photos: string[];
   attachments: Attachment[];
+  /** @deprecated 保留兼容旧字段 */
   constructionDeductionScore: number;
   constructionDeductionAmount: number;
   supervisorDeductionScore: number;
   supervisorDeductionAmount: number;
+  /** 复查：考核款缴纳方式 */
+  paymentMethod: AssessmentPaymentMethod;
+  /** 复查：财务回执是否收到 */
+  financeReceiptReceived: boolean | null;
   reviewRecords: ReviewRecord[];
   approvalHistory: ApprovalHistoryItem[];
   rectifyRecords: RectifyRecord[];
@@ -59,6 +103,8 @@ export interface ReviewRecord {
   reviewer: string;
   reviewTime: string;
   attachments: Attachment[];
+  paymentMethod?: AssessmentPaymentMethod;
+  financeReceiptReceived?: boolean | null;
 }
 
 export interface ApprovalHistoryItem {
@@ -130,31 +176,34 @@ export const supervisorUnits = [
   '中咨工程建设监理',
 ];
 
+/** 质量问题类型 */
 export const qualityIssueTypes = [
-  '混凝土强度不足',
-  '钢筋间距超标',
-  '焊接质量缺陷',
-  '设备安装偏差',
-  '防腐涂层厚度不足',
-  '隐蔽工程未验收',
-  '材料进场未报验',
-  '施工工艺不规范',
-  '检验批不合格',
-  '观感质量差',
+  '土建',
+  '安装',
+  '电气',
+  '消防',
+  '结构',
+  '设备安装',
+  '管理类',
+  '其他',
 ];
 
+/** 安全问题类型 */
 export const safetyIssueTypes = [
-  '高处作业未系安全带',
-  '临边洞口无防护',
-  '动火作业无审批',
-  '临时用电不规范',
-  '起重吊装违章操作',
-  '脚手架搭设不规范',
-  '受限空间作业违规',
-  '安全防护用品缺失',
-  '特种设备未检验',
-  '消防器材配备不足',
+  '违章',
+  '隐患',
+  '综合治理',
+  '其他',
 ];
+
+export const assessmentPaymentMethods: AssessmentPaymentMethod[] = [
+  '进度款中扣除',
+  '财务缴纳',
+  '其他',
+];
+
+export const ASSESSMENT_AMOUNT_TIP =
+  '1万以下需要项目办主任审批、1万到5万需要项目领导小组常务副组长审批，5万以上需要总裁审批。';
 
 export const issueLevels = ['重大', '较大', '一般'];
 
@@ -219,10 +268,13 @@ export const contracts: Contract[] = Array.from({ length: 20 }, (_, i) => {
     contractType: contractTypes[i % contractTypes.length],
     businessUnit: businessUnits[i % businessUnits.length],
     constructionUnit: constructionUnits[i % constructionUnits.length],
+    constructionUnitNo: `0${13200000 + i * 137 + (i % 9)}`.slice(0, 9),
+    supervisorUnit: supervisorUnits[i % supervisorUnits.length],
+    supervisorUnitNo: `JL${String(2000 + i).padStart(6, '0')}`,
     totalIssues: total,
     resolvedIssues: resolved,
     pendingIssues: pending,
-    totalDeductionScore: 0,
+    totalAssessmentAmount: 0,
     createDate: `2026-0${1 + (i % 5)}-${String(1 + (i % 28)).padStart(2, '0')}`,
   };
 });
@@ -239,35 +291,67 @@ function generateIssues(): Issue[] {
     for (let q = 0; q < qualityCount; q++) {
       const seq = String(qualitySeq++).padStart(6, '0');
       const status = issueStatuses[q % issueStatuses.length].value;
+      const initiator = ['张三', '李四', '王五', '赵六', '钱七'][q % 5];
+      const createTime = `2026-0${1 + (q % 5)}-${String(5 + (q % 20)).padStart(2, '0')} ${String(8 + (q % 4)).padStart(2, '0')}:${String(10 + (q % 40)).padStart(2, '0')}:00`;
+      const needAssessment = q % 3 !== 2;
+      const assessmentAmount = !needAssessment ? 0 : q % 3 === 0 ? 8000 : q % 3 === 1 ? 30000 : 60000;
+      const qualityAssessmentReasons = [
+        '检验批抽检不合格，影响结构实体质量',
+        '隐蔽工程验收记录缺失，存在质量隐患',
+        '材料进场复检不合格，未按规定退场',
+      ];
+      const assessmentReason = needAssessment ? qualityAssessmentReasons[q % qualityAssessmentReasons.length] : '';
+      const reviewed = status === '整改通过' || status === '已驳回';
       issues.push({
         id: `qi_${seq}`,
         issueNo: `WT2026${seq}`,
         issueType: qualityIssueTypes[q % qualityIssueTypes.length],
         issueCategory: 'quality',
-        initiator: ['张三', '李四', '王五', '赵六', '钱七'][q % 5],
+        initiator,
         initiatorUnit: businessUnits[q % businessUnits.length],
-        createTime: `2026-0${1 + (q % 5)}-${String(5 + (q % 20)).padStart(2, '0')} ${String(8 + (q % 4)).padStart(2, '0')}:${String(10 + (q % 40)).padStart(2, '0')}:00`,
+        createTime,
+        checker: initiator,
+        checkTime: createTime.slice(0, 16).replace(' ', 'T'),
         issueLevel: issueLevels[q % issueLevels.length],
         deadline: `2026-0${2 + (q % 4)}-${String(15 + (q % 10)).padStart(2, '0')}`,
-        description: `在${ct.projectName}施工过程中发现${qualityIssueTypes[q % qualityIssueTypes.length]}，需立即整改。具体位置位于${ct.businessUnit}区域内第${(q % 3) + 1}施工段，影响后续${contractNames[q % contractNames.length].replace('合同', '')}施工进度。`,
+        description: `在${ct.projectName}施工过程中发现${qualityIssueTypes[q % qualityIssueTypes.length]}类质量问题，需立即整改。具体位置位于${ct.businessUnit}区域内第${(q % 3) + 1}施工段。`,
+        suggestedMeasures: q % 2 === 0 ? '按规范返工并复检，形成书面整改报告后申请复查。' : '',
+        needAssessment,
+        assessmentAmount,
+        assessmentReason,
+        assessmentPayDeadline: needAssessment
+          ? `2026-0${3 + (q % 4)}-${String(10 + (q % 15)).padStart(2, '0')}`
+          : '',
+        assessmentPaymentStatus: !needAssessment
+          ? ''
+          : reviewed && q % 2 === 0
+            ? '已缴纳'
+            : '未缴纳',
         status,
         contractId: ct.id,
         contractName: ct.contractName,
         contractNo: ct.contractNo,
         contractType: ct.contractType,
         constructionUnit: ct.constructionUnit,
-        supervisorUnit: supervisorUnits[q % supervisorUnits.length],
+        constructionUnitNo: ct.constructionUnitNo,
+        supervisorUnit: ct.supervisorUnit,
+        supervisorUnitNo: ct.supervisorUnitNo,
         discoverDate: `2026-0${1 + (q % 5)}-${String(1 + (q % 20)).padStart(2, '0')}`,
         photos: [],
         attachments: [
           { id: `a1_${seq}`, name: `质量问题照片_${seq}.jpg`, size: '2.4MB', type: 'image' },
           { id: `a2_${seq}`, name: `整改通知单_${seq}.pdf`, size: '1.2MB', type: 'pdf' },
+          ...(needAssessment ? [{ id: `a3_${seq}`, name: `考核通知单_${seq}.pdf`, size: '0.9MB', type: 'pdf' }] : []),
         ],
-        constructionDeductionScore: q % 3 === 0 ? 5 : q % 3 === 1 ? 3 : 0,
-        constructionDeductionAmount: q % 3 === 0 ? 5000 : q % 3 === 1 ? 2000 : 0,
-        supervisorDeductionScore: q % 4 === 0 ? 3 : 0,
-        supervisorDeductionAmount: q % 4 === 0 ? 1500 : 0,
-        reviewRecords: status === '整改通过' || status === '已驳回'
+        constructionDeductionScore: 0,
+        constructionDeductionAmount: 0,
+        supervisorDeductionScore: 0,
+        supervisorDeductionAmount: 0,
+        paymentMethod: reviewed && needAssessment
+          ? assessmentPaymentMethods[q % assessmentPaymentMethods.length]
+          : '',
+        financeReceiptReceived: reviewed && needAssessment ? q % 2 === 0 : null,
+        reviewRecords: reviewed
           ? [{
               id: `rv_${seq}`,
               result: status === '整改通过' ? '通过' : '驳回',
@@ -275,6 +359,8 @@ function generateIssues(): Issue[] {
               reviewer: ['王审核', '李审核', '张审核'][q % 3],
               reviewTime: `2026-0${2 + (q % 4)}-${String(20 + (q % 5)).padStart(2, '0')} 14:30:00`,
               attachments: [],
+              paymentMethod: needAssessment ? assessmentPaymentMethods[q % assessmentPaymentMethods.length] : '',
+              financeReceiptReceived: needAssessment ? q % 2 === 0 : null,
             }]
           : [],
         approvalHistory: [
@@ -282,9 +368,9 @@ function generateIssues(): Issue[] {
           { id: `ah2_${seq}`, node: '制造部审批', status: '已通过', approver: '制造部B', opinion: '确认质量问题属实，同意下发整改', time: `2026-0${1 + (q % 5)}-${String(3 + (q % 20)).padStart(2, '0')} 09:30:00`, color: 'green' },
         ],
         rectifyRecords: [
-          { id: `rr1_${seq}`, type: '发起', operator: ['张三', '李四', '王五'][q % 3], time: `2026-0${1 + (q % 5)}-${String(5 + (q % 20)).padStart(2, '0')} 08:30:00`, content: `发起${qualityIssueTypes[q % qualityIssueTypes.length]}整改，要求${ct.constructionUnit}限期整改。` },
-          ...(status !== '待整改' ? [{ id: `rr2_${seq}`, type: '整改', operator: ct.constructionUnit, time: `2026-0${1 + (q % 5)}-${String(10 + (q % 15)).padStart(2, '0')} 16:00:00`, content: '已按要求完成整改，提交复查申请。' }] : []),
-          ...(status === '整改通过' || status === '已驳回' ? [{ id: `rr3_${seq}`, type: '复查', operator: ['王审核', '李审核'][q % 2], time: `2026-0${2 + (q % 4)}-${String(18 + (q % 10)).padStart(2, '0')} 10:00:00`, content: status === '整改通过' ? '现场复查通过，整改合格。' : '整改不到位，驳回重新整改。' }] : []),
+          { id: `rr1_${seq}`, type: '发起', operator: initiator, time: createTime, content: `发起${qualityIssueTypes[q % qualityIssueTypes.length]}类质量问题整改，要求${ct.constructionUnit}限期整改。` },
+          ...(status !== '待整改' ? [{ id: `rr2_${seq}`, type: '整改' as const, operator: ct.constructionUnit, time: `2026-0${1 + (q % 5)}-${String(10 + (q % 15)).padStart(2, '0')} 16:00:00`, content: '已按要求完成整改，提交复查申请。' }] : []),
+          ...(reviewed ? [{ id: `rr3_${seq}`, type: '复查' as const, operator: ['王审核', '李审核'][q % 2], time: `2026-0${2 + (q % 4)}-${String(18 + (q % 10)).padStart(2, '0')} 10:00:00`, content: status === '整改通过' ? '现场复查通过，整改合格。' : '整改不到位，驳回重新整改。' }] : []),
         ],
       });
     }
@@ -292,35 +378,68 @@ function generateIssues(): Issue[] {
     for (let s = 0; s < safetyCount; s++) {
       const seq = String(safetySeq++).padStart(6, '0');
       const status = issueStatuses[(s + 3) % issueStatuses.length].value;
+      const initiator = ['张三', '李四', '王五', '赵六', '钱七'][s % 5];
+      const createTime = `2026-0${1 + (s % 5)}-${String(3 + (s % 20)).padStart(2, '0')} ${String(9 + (s % 3)).padStart(2, '0')}:${String(15 + (s % 30)).padStart(2, '0')}:00`;
+      const needAssessment = s % 2 === 0;
+      const assessmentAmount = !needAssessment ? 0 : s % 4 === 0 ? 5000 : s % 4 === 1 ? 20000 : s % 4 === 2 ? 55000 : 12000;
+      const safetyAssessmentReasons = [
+        '高处作业未按规定佩戴防护，现场检查发现违规',
+        '临边防护缺失，隐患整改超期',
+        '特种作业人员证件过期仍上岗作业',
+        '施工用电私拉乱接，存在触电风险',
+      ];
+      const assessmentReason = needAssessment ? safetyAssessmentReasons[s % safetyAssessmentReasons.length] : '';
+      const reviewed = status === '整改通过' || status === '已驳回';
       issues.push({
         id: `si_${seq}`,
         issueNo: `AQ2026${seq}`,
         issueType: safetyIssueTypes[s % safetyIssueTypes.length],
         issueCategory: 'safety',
-        initiator: ['张三', '李四', '王五', '赵六', '钱七'][s % 5],
+        initiator,
         initiatorUnit: businessUnits[s % businessUnits.length],
-        createTime: `2026-0${1 + (s % 5)}-${String(3 + (s % 20)).padStart(2, '0')} ${String(9 + (s % 3)).padStart(2, '0')}:${String(15 + (s % 30)).padStart(2, '0')}:00`,
+        createTime,
+        checker: initiator,
+        checkTime: createTime.slice(0, 16).replace(' ', 'T'),
         issueLevel: issueLevels[(s + 1) % issueLevels.length],
         deadline: `2026-0${2 + (s % 4)}-${String(12 + (s % 12)).padStart(2, '0')}`,
-        description: `在${ct.projectName}施工现场发现${safetyIssueTypes[s % safetyIssueTypes.length]}，存在严重安全隐患。发生位置为${ct.businessUnit}施工区域${(s % 3) + 1}号作业面，违反《建设工程安全生产管理条例》相关规定。`,
+        description: `在${ct.projectName}施工现场发现${safetyIssueTypes[s % safetyIssueTypes.length]}类安全问题。发生位置为${ct.businessUnit}施工区域${(s % 3) + 1}号作业面。`,
+        suggestedMeasures: s % 2 === 0 ? '立即停工整改，完善防护措施后报验复查。' : '',
+        needAssessment,
+        assessmentAmount,
+        assessmentReason,
+        assessmentPayDeadline: needAssessment
+          ? `2026-0${3 + (s % 4)}-${String(8 + (s % 18)).padStart(2, '0')}`
+          : '',
+        assessmentPaymentStatus: !needAssessment
+          ? ''
+          : reviewed && s % 2 === 0
+            ? '已缴纳'
+            : '未缴纳',
         status,
         contractId: ct.id,
         contractName: ct.contractName,
         contractNo: ct.contractNo,
         contractType: ct.contractType,
         constructionUnit: ct.constructionUnit,
-        supervisorUnit: supervisorUnits[s % supervisorUnits.length],
+        constructionUnitNo: ct.constructionUnitNo,
+        supervisorUnit: ct.supervisorUnit,
+        supervisorUnitNo: ct.supervisorUnitNo,
         discoverDate: `2026-0${1 + (s % 5)}-${String(2 + (s % 20)).padStart(2, '0')}`,
         photos: [],
         attachments: [
           { id: `sa1_${seq}`, name: `安全问题照片_${seq}.jpg`, size: '3.1MB', type: 'image' },
-          { id: `sa2_${seq}`, name: `安全整改通知_${seq}.pdf`, size: '0.8MB', type: 'pdf' },
+          { id: `sa2_${seq}`, name: `整改通知单_${seq}.pdf`, size: '0.8MB', type: 'pdf' },
+          ...(needAssessment ? [{ id: `sa3_${seq}`, name: `考核通知单_${seq}.pdf`, size: '0.7MB', type: 'pdf' }] : []),
         ],
-        constructionDeductionScore: s % 2 === 0 ? 10 : 5,
-        constructionDeductionAmount: s % 2 === 0 ? 10000 : 5000,
-        supervisorDeductionScore: s % 3 === 0 ? 5 : 0,
-        supervisorDeductionAmount: s % 3 === 0 ? 3000 : 0,
-        reviewRecords: status === '整改通过' || status === '已驳回'
+        constructionDeductionScore: 0,
+        constructionDeductionAmount: 0,
+        supervisorDeductionScore: 0,
+        supervisorDeductionAmount: 0,
+        paymentMethod: reviewed && needAssessment
+          ? assessmentPaymentMethods[s % assessmentPaymentMethods.length]
+          : '',
+        financeReceiptReceived: reviewed && needAssessment ? s % 2 === 0 : null,
+        reviewRecords: reviewed
           ? [{
               id: `srv_${seq}`,
               result: status === '整改通过' ? '通过' : '驳回',
@@ -328,6 +447,8 @@ function generateIssues(): Issue[] {
               reviewer: ['王审核', '李审核', '张审核'][s % 3],
               reviewTime: `2026-0${2 + (s % 4)}-${String(18 + (s % 7)).padStart(2, '0')} 11:00:00`,
               attachments: [],
+              paymentMethod: needAssessment ? assessmentPaymentMethods[s % assessmentPaymentMethods.length] : '',
+              financeReceiptReceived: needAssessment ? s % 2 === 0 : null,
             }]
           : [],
         approvalHistory: [
@@ -335,9 +456,9 @@ function generateIssues(): Issue[] {
           { id: `sah2_${seq}`, node: '制造部审批', status: '已通过', approver: '安全专员D', opinion: '安全问题属实，要求立即整改', time: `2026-0${1 + (s % 5)}-${String(4 + (s % 20)).padStart(2, '0')} 14:00:00`, color: 'green' },
         ],
         rectifyRecords: [
-          { id: `srr1_${seq}`, type: '发起', operator: ['张三', '李四', '王五'][s % 3], time: `2026-0${1 + (s % 5)}-${String(3 + (s % 20)).padStart(2, '0')} 09:00:00`, content: `发起${safetyIssueTypes[s % safetyIssueTypes.length]}整改，要求${ct.constructionUnit}立即停工整改。` },
-          ...(status !== '待整改' ? [{ id: `srr2_${seq}`, type: '整改', operator: ct.constructionUnit, time: `2026-0${1 + (s % 5)}-${String(8 + (s % 15)).padStart(2, '0')} 15:30:00`, content: '已完成安全隐患整改，恢复施工。' }] : []),
-          ...(status === '整改通过' || status === '已驳回' ? [{ id: `srr3_${seq}`, type: '复查', operator: ['王审核', '李审核'][s % 2], time: `2026-0${2 + (s % 4)}-${String(16 + (s % 10)).padStart(2, '0')} 09:30:00`, content: status === '整改通过' ? '安全隐患已消除，通过复查。' : '仍有安全隐患未整改到位，驳回。' }] : []),
+          { id: `srr1_${seq}`, type: '发起', operator: initiator, time: createTime, content: `发起${safetyIssueTypes[s % safetyIssueTypes.length]}类安全问题整改，要求${ct.constructionUnit}立即整改。` },
+          ...(status !== '待整改' ? [{ id: `srr2_${seq}`, type: '整改' as const, operator: ct.constructionUnit, time: `2026-0${1 + (s % 5)}-${String(8 + (s % 15)).padStart(2, '0')} 15:30:00`, content: '已完成安全隐患整改，恢复施工。' }] : []),
+          ...(reviewed ? [{ id: `srr3_${seq}`, type: '复查' as const, operator: ['王审核', '李审核'][s % 2], time: `2026-0${2 + (s % 4)}-${String(16 + (s % 10)).padStart(2, '0')} 09:30:00`, content: status === '整改通过' ? '安全隐患已消除，通过复查。' : '仍有安全隐患未整改到位，驳回。' }] : []),
         ],
       });
     }
@@ -348,11 +469,11 @@ function generateIssues(): Issue[] {
 
 export const allIssues = generateIssues();
 
-// Compute totalDeductionScore for each contract from all issues
+// 按考核金额（元）汇总到合同
 allIssues.forEach((issue) => {
   const ct = contracts.find((c) => c.id === issue.contractId);
-  if (ct) {
-    ct.totalDeductionScore += issue.constructionDeductionScore + issue.supervisorDeductionScore;
+  if (ct && issue.needAssessment) {
+    ct.totalAssessmentAmount += issue.assessmentAmount;
   }
 });
 

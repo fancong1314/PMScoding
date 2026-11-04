@@ -57,6 +57,8 @@ export default function OverhaulFormSection({ data, errors, onChange, onPatch, s
       projectManager: plan.projectManager || data.projectManager,
       projectManagerPhone: plan.projectManagerPhone || data.projectManagerPhone,
       necessity: plan.necessity || data.necessity,
+      hasHeadquarters: plan.hasHeadquarters || data.hasHeadquarters,
+      needApprovalPermit: plan.needApprovalPermit || data.needApprovalPermit,
     });
     setShowPlanModal(false);
   };
@@ -110,6 +112,21 @@ export default function OverhaulFormSection({ data, errors, onChange, onPatch, s
                 <option value="否">否</option>
               </select>
               {errors.needApprovalPermit && <p className="mt-1 text-xs text-red-500">{errors.needApprovalPermit}</p>}
+            </div>
+          </div>
+          <div className={col}>
+            <label className={labelCls}>是否成立指挥部{requiredStar}</label>
+            <div>
+              <select
+                value={data.hasHeadquarters || ''}
+                onChange={(e) => patch({ hasHeadquarters: e.target.value as '是' | '否' })}
+                className={inputCls(errors.hasHeadquarters) + ' cursor-pointer'}
+              >
+                <option value="">请选择</option>
+                <option value="是">是</option>
+                <option value="否">否</option>
+              </select>
+              {errors.hasHeadquarters && <p className="mt-1 text-xs text-red-500">{errors.hasHeadquarters}</p>}
             </div>
           </div>
         </div>

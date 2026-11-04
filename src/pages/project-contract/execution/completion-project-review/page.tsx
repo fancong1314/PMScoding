@@ -1,7 +1,14 @@
 ﻿import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { getCompletionById, getContractById } from '@/mocks/contractExecutionMocks';
+import {
+  FormField,
+  FormSection,
+  FormViewBlock,
+  FormViewItem,
+  formInputCls,
+} from '@/components/feature/FormLayout';
+import { getCompletionById } from '@/mocks/contractExecutionMocks';
 import ApprovalFlowConfigModal from '../components/ApprovalFlowConfigModal';
 import ApprovalDetailModal from '../components/ApprovalDetailModal';
 
@@ -12,8 +19,8 @@ export default function CompletionProjectReviewPage() {
   const contractId = urlParams.get('contractId') || '';
 
   const apply = getCompletionById(applyId);
-  const contract = getContractById(contractId);
 
+  const [reviewOpinion, setReviewOpinion] = useState('');
   const [toast, setToast] = useState('');
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [returnReason, setReturnReason] = useState('');
@@ -30,7 +37,7 @@ export default function CompletionProjectReviewPage() {
 
   return (
     <Layout>
-      <div className="bg-white rounded-lg border border-slate-200 p-5">
+      <div className="bg-white rounded-lg border border-steel-200 p-5 space-y-5">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-lg font-semibold text-slate-800">项目部审核</h1>
           <button onClick={() => navigate(`/project-contract/execution/list?contractId=${contractId}`)} className="px-3 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer flex items-center gap-1 whitespace-nowrap">
@@ -38,32 +45,28 @@ export default function CompletionProjectReviewPage() {
           </button>
         </div>
 
-        {/* Basic Info */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1 h-4 rounded-full bg-emerald-500" />
-            <span className="text-sm font-semibold text-slate-800">基础信息</span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">工程名称</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.projectName || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">质量评定</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.qualityRating || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">变更是否施工完毕</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.changesCompleted || '--'}</span></div>
-            </div>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">合同号</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.contractNo || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">是否按图施工完毕</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.builtPerDrawings || '--'}</span></div>
-              <div className="flex items-center gap-2"><span className="text-sm text-slate-600 whitespace-nowrap w-28">验收意见</span><span className="flex-1 px-3 py-1.5 text-sm text-slate-800">{apply?.acceptanceOpinion || '--'}</span></div>
-            </div>
-          </div>
-        </div>
+        <FormViewBlock title="基础信息">
+          <FormViewItem label="工程名称" value={apply?.projectName} fullWidth />
+          <FormViewItem label="合同号" value={apply?.contractNo} />
+          <FormViewItem label="质量评定" value={apply?.qualityRating} />
+          <FormViewItem label="是否按图施工完毕" value={apply?.builtPerDrawings} />
+          <FormViewItem label="变更是否施工完毕" value={apply?.changesCompleted} />
+          <FormViewItem label="验收意见" value={apply?.acceptanceOpinion} multiline fullWidth />
+        </FormViewBlock>
 
-        {/* Old Material Records */}
+        <FormSection title="项目部审核意见" icon="ri-edit-box-line" bodyClassName="p-5">
+          <FormField label="审核意见" topAlign fullWidth>
+            <textarea
+              value={reviewOpinion}
+              onChange={(e) => setReviewOpinion(e.target.value)}
+              rows={4}
+              className={formInputCls()}
+              placeholder="请输入项目部审核意见"
+            />
+          </FormField>
+        </FormSection>
+
         <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1 h-4 rounded-full bg-blue-500" />
-            <span className="text-sm font-semibold text-slate-800">旧料使用记录</span>
-          </div>
           <div className="overflow-x-auto border border-slate-200 rounded-lg">
             <table className="w-full text-sm">
               <thead className="bg-slate-50">

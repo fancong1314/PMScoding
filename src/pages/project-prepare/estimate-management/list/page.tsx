@@ -131,7 +131,7 @@ function OccupyBar({ occupied, available, total }: { occupied: number; available
   );
 }
 
-/** 合同偏差率 · 紧凑饼图（结算相对批复的偏差比例） */
+/** 合同偏差率 · 紧凑饼图（结算相对合同签订总额的偏差比例） */
 function OverrunRatePie({ settled, approved }: { settled: number; approved: number }) {
   const rate = calcOverrunRate(settled, approved);
   if (rate === null) {
@@ -320,7 +320,7 @@ export default function EstimateListPage() {
                       <td className="px-3 py-3 text-right text-slate-600 font-mono whitespace-nowrap">{formatAmount(project.paidAmount)}</td>
                       <td className="px-3 py-3 text-right text-slate-600 font-mono whitespace-nowrap">{formatAmount(project.settledAmount)}</td>
                       <td className="px-3 py-3">
-                        <OverrunRatePie settled={project.settledAmount} approved={project.preBudgetAmount} />
+                        <OverrunRatePie settled={project.settledAmount} approved={project.originalContractAmount} />
                       </td>
                       <td className="px-3 py-3">
                         <button

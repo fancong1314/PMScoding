@@ -24,7 +24,7 @@ import AttachmentUploadSection, {
 } from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
 import { getInitiationDeclarationAttachmentConfigs } from '@/mocks/archiveConfigMocks';
 
-const STORAGE_KEY = 'ng_init_decl_plans_v11';
+const STORAGE_KEY = 'ng_init_decl_plans_v12';
 
 function normalizePlan(p: ProjectPlan): ProjectPlan {
   return withInvestmentEstimateFields(withPaymentPlans(withInitiationDetailFields({
@@ -74,6 +74,8 @@ function findPlan(planId: string, fallbackMajor: string, fallbackName: string): 
     processDesc: '',
     overallIdea: '',
     isInPlanProject: '否',
+    needApprovalPermit: '否',
+    hasHeadquarters: '否',
   } as ProjectPlan);
 }
 

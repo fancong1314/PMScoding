@@ -25,7 +25,7 @@ const menuItems: MenuItem[] = [
         grandchildren: [
           { key: 'plan-review', label: '年度计划会审', icon: 'ri-search-2-line', path: '/project-plan/plan-review/zhongte-stage' },
           { key: 'joint-opinion-sign', label: '会审意见签署', icon: 'ri-draft-line', path: '/project-plan/joint-opinion-sign' },
-          { key: 'leader-review', label: '项目办呈送', icon: 'ri-user-star-line', path: '/project-plan/leader-review' },
+          { key: 'leader-review', label: '年度计划呈送', icon: 'ri-user-star-line', path: '/project-plan/leader-review' },
         ],
       },
       { key: 'plan-deferral', label: '年度计划暂缓', icon: 'ri-time-line', path: '/project-plan/plan-deferral' },
@@ -84,30 +84,24 @@ const menuItems: MenuItem[] = [
     icon: 'ri-file-text-line',
     children: [
       {
-        key: 'contract-requirement',
-        label: '工程需求管理',
-        icon: 'ri-file-add-line',
+        key: 'tech-agreement-review',
+        label: '技术协议审查',
+        icon: 'ri-file-search-line',
         grandchildren: [
-          { key: 'contract-requirement-declaration', label: '工程需求申报', icon: 'ri-file-list-3-line', path: '/project-contract/requirement' },
-          { key: 'contract-undertake', label: '主管单位承办', icon: 'ri-user-settings-line', path: '/project-contract/undertake' },
-          { key: 'contract-bid-review', label: '合同商务标书审核', icon: 'ri-draft-line', path: '/project-contract/bid-review' },
+          { key: 'contract-requirement-declaration', label: '技术协议申报', icon: 'ri-file-list-3-line', path: '/project-contract/requirement' },
+          { key: 'tech-agreement-joint-review', label: '技术协议会审', icon: 'ri-search-2-line', path: '/project-contract/tech-agreement/joint-review' },
+          { key: 'tech-agreement-opinion-sign', label: '会审意见签署', icon: 'ri-draft-line', path: '/project-contract/tech-agreement/opinion-sign' },
+          { key: 'tech-agreement-final-review', label: '技术协议终审', icon: 'ri-send-plane-line', path: '/project-contract/tech-agreement/final-review' },
         ],
       },
       { key: 'contract-document', label: '合同资料管理', icon: 'ri-folder-chart-line', path: '/project-contract/document' },
-      { key: 'contract-progress', label: '合同进度管理', icon: 'ri-bar-chart-grouped-line', path: '/project-contract/progress' },
       { key: 'contract-execution', label: '合同执行管理', icon: 'ri-hammer-line', path: '/project-contract/execution' },
-      {
-        key: 'contract-business-exec',
-        label: '合同业务执行管理',
-        icon: 'ri-briefcase-line',
-        grandchildren: [
-          { key: 'contract-signboard', label: '合同举牌验收', icon: 'ri-check-double-line', path: '/project-contract/signboard' },
-          { key: 'contract-deferral', label: '合同超期申请', icon: 'ri-time-line', path: '/project-contract/deferral' },
-          { key: 'contract-change-pricing', label: '合同变更核价管理', icon: 'ri-price-tag-3-line', path: '/project-contract/change-pricing' },
-        ],
-      },
-      { key: 'contract-payment-declaration', label: '工程款申报', icon: 'ri-bank-card-line', path: '/project-contract/payment-declaration' },
-      { key: 'contract-payment-reimbursement', label: '合同款项报支', icon: 'ri-money-cny-circle-line', path: '/project-contract/payment-reimbursement' },
+      { key: 'contract-progress', label: '合同进度管理', icon: 'ri-bar-chart-grouped-line', path: '/project-contract/progress' },
+      { key: 'contract-payment-declaration', label: '合同付款管理', icon: 'ri-bank-card-line', path: '/project-contract/payment-declaration' },
+      { key: 'contract-safety-issues', label: '安全问题管理', icon: 'ri-alarm-warning-line', path: '/project-execute/safety-issues' },
+      { key: 'contract-quality-safety', label: '质量问题管理', icon: 'ri-shield-check-line', path: '/project-execute/quality-safety' },
+      { key: 'contract-process-quality', label: '过程质量控制', icon: 'ri-clipboard-line', path: '/project-execute/process-quality' },
+      { key: 'contract-owner-supply', label: '甲供材明细', icon: 'ri-box-3-line', path: '/project-execute/owner-supply' },
     ],
   },
   {
@@ -115,10 +109,9 @@ const menuItems: MenuItem[] = [
     label: '参建方管理',
     icon: 'ri-group-line',
     children: [
-      { key: 'negative-score', label: '负面积分管理', icon: 'ri-subtract-line', path: '/participant/negative-score' },
-      { key: 'attendance', label: '施工考勤管理', icon: 'ri-calendar-check-line', path: '/participant/attendance' },
       { key: 'construction-member', label: '施工成员管理', icon: 'ri-user-star-line', path: '/participant/construction-member' },
-      { key: 'video-surveillance', label: '施工视频监控', icon: 'ri-vidicon-line', path: '/participant/video-surveillance' },
+      { key: 'supervisor-contract-link', label: '监理合同关联', icon: 'ri-links-line', path: '/participant/supervisor-contract-link' },
+      { key: 'participant-contract-breach', label: '违约考核管理', icon: 'ri-file-warning-line', path: '/participant/contract-breach' },
     ],
   },
   {
@@ -127,7 +120,6 @@ const menuItems: MenuItem[] = [
     icon: 'ri-dashboard-3-line',
     children: [
       { key: 'execute-progress', label: '项目进度管理', icon: 'ri-bar-chart-grouped-line', path: '/project-execute/progress' },
-      { key: 'execute-quality-safety', label: '质量安全管理', icon: 'ri-shield-check-line', path: '/project-execute/quality-safety' },
       { key: 'execute-completion', label: '项目交竣工申请', icon: 'ri-building-4-line', path: '/project-execute/completion' },
     ],
   },
@@ -166,7 +158,6 @@ const menuItems: MenuItem[] = [
     children: [
       { key: 'archive-config', label: '项目档案配置', icon: 'ri-settings-3-line', path: '/project-archive/config' },
       { key: 'archive-management', label: '项目档案管理', icon: 'ri-folder-chart-line', path: '/project-archive/management' },
-      { key: 'archive-history', label: '历史归档', icon: 'ri-history-line', path: '/project-archive/history' },
     ],
   },
   {
@@ -177,6 +168,8 @@ const menuItems: MenuItem[] = [
       { key: 'monitor-config', label: '合同监控配置', icon: 'ri-vidicon-line', path: '/system-config/monitor-config' },
       { key: 'approval-permit-config', label: '报批报建配置管理', icon: 'ri-building-4-line', path: '/system-config/approval-permit-config' },
       { key: 'leadership-team-config', label: '领导小组配置', icon: 'ri-organization-chart', path: '/system-config/leadership-team-config' },
+      { key: 'commencement-check-config', label: '开工检查项配置', icon: 'ri-checkbox-multiple-line', path: '/system-config/commencement-check-config' },
+      { key: 'assessment-item-config', label: '考核事项管理', icon: 'ri-file-list-3-line', path: '/system-config/assessment-item' },
     ],
   },
 ];

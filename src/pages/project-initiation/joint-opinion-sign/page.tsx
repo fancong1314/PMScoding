@@ -206,7 +206,7 @@ export default function JointOpinionSignPage() {
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">计划年度</th>
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">项目大类</th>
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">项目类别</th>
-                  <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">立项总概算(万元)</th>
+                  <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">立项申报金额（万元）</th>
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">效益(万元)</th>
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">申报人</th>
                   <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">项目提报单位</th>

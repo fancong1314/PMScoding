@@ -1,61 +1,110 @@
-﻿import { useState, useEffect, useRef } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
+import { FormField, FormSection, formInputCls, formRow2Cls } from '@/components/feature/FormLayout';
+import AttachmentUploadSection, {
+  type AttachmentUploadMap,
+} from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import { getContractDocumentAttachmentConfigs } from '@/mocks/archiveConfigMocks';
 import {
-  getContractDocumentById,
-  contractCategories,
-  purchaseMethods,
-  contractAttrs,
+  buildContractFullName,
+  calcContractFeeTotals,
+  calcDaysBetween,
+  calcFeeAmountExclTax,
+  CONTRACT_INVOLVED_STAGES,
+  contractBusinessTypes,
+  contractCurrencies,
+  normalizePaymentConditions,
+  normalizeContractFeeLines,
+  createEmptyContractDocument,
+  calcFeePrepayRatioPercent,
+  FEE_PREPAY_AMOUNT_FIELDS,
+  feeTaxRateOptions,
   formatCurrency,
-  formatPercent,
-  changeTypes,
-  taxTypes,
-  taxItems,
-  taxRates,
-  materialChangeTypes,
-  generateTaxDetails,
-  generateBudgetAllocations,
-  amountChangeRecords,
-  materialChangeRecords,
+  generateContractFeeLines,
+  getContractDocumentById,
+  quotationMethods,
+  useDepts,
   type ContractDocument,
-  type AmountChangeRecord,
-  type MaterialChangeRecord,
-  type BudgetAllocation,
+  type ContractFeeLine,
+  type ContractParty,
+  type PaymentConditionItem,
 } from '@/mocks/contractDocumentMocks';
+import DemandSelectModal, { type DemandSelectRow } from '../components/DemandSelectModal';
+import AssessmentSelectModal from '../components/AssessmentSelectModal';
+import {
+  assessmentTypeStyle,
+  formatAssessmentAmount,
+  type ContractAssessmentAgreement,
+} from '@/mocks/assessmentItemMocks';
 
-interface ApprovalNodeConfig {
-  id: string;
-  name: string;
-  approver: string;
-}
-const approverOptions = ['张明远', '李建国', '王志强', '赵卫东', '陈建华', '刘伟', '孙伟', '周鹏', '吴昊', '郑明'];
-
-interface AnchorSection {
-  key: string;
-  label: string;
-}
-
-const sections: AnchorSection[] = [
-  { key: 'basic', label: '合同基本信息' },
-  { key: 'date', label: '日期与期限' },
-  { key: 'payment', label: '付款比例' },
-  { key: 'amount', label: '金额信息' },
-  { key: 'personnel', label: '人员信息' },
-  { key: 'other', label: '其他信息' },
+const sections = [
+  { key: 'context', label: '项目信息' },
+  { key: 'basic', label: '合同基本资料' },
+  { key: 'fee', label: '合同费用概算' },
+  { key: 'payment', label: '付款条件' },
+  { key: 'assessment', label: '合同考核约定' },
+  { key: 'party', label: '签约信息' },
+  { key: 'body', label: '合同正文' },
+  { key: 'attach', label: '附件上传' },
 ];
 
-const emptyDoc: ContractDocument = {
-  id: '', approvalNo: '', contractNo: '', contractName: '', contractType: '合同开工', contractorNo: '', contractorName: '',
-  mainContent: '', contractDate: '', contractAmount: 0, materialAmount: 0, contractStatus: '待确认', contractAttr: '招标',
-  frameworkContract: '否', underFramework: '否', purchaseMethod: '', purchaseMethodDesc: '', specialReason: '',
-  planStartDate: '', planEndDate: '', jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
-  equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0,
-  otherPrepayRatio: 0, otherWarrantyRatio: 0, originalAmount: 0, originalExcludingTax: 0, originalTax: 0,
-  originalMaterialAmount: 0, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0,
-  settlementExportDate: '', partyBManager: '', partyARep: '', teamLeader: '', controlReleaseNo: '', route: '',
-  supervisorEngineer: '', bidLetterFile: '', attachments: [], contractTextFile: '', safetyBCert: '', safetyBCertNo: '', builderCert: '',
-  isDeleted: false,
-};
+const handlerDepts = ['炼铁事业部', '炼钢事业部', '轧钢事业部', '能源环保部', '信息部', '基建部', '工程管理部'];
+const signDepts = ['招标委员会', ...handlerDepts];
+const handlerNames = ['张明远', '李建国', '王志强', '赵卫东', '陈建华', '刘伟', '孙伟', '周鹏', '吴昊', '郑明'];
+
+function PartyTable({
+  title,
+  party,
+  onChange,
+}: {
+  title: string;
+  party: ContractParty;
+  onChange: (next: ContractParty) => void;
+}) {
+  const cols: { key: keyof ContractParty; label: string; wide?: boolean }[] = [
+    { key: 'companyName', label: '企业名称', wide: true },
+    { key: 'taxNo', label: '税号', wide: true },
+    { key: 'bankName', label: '开户银行', wide: true },
+    { key: 'bankAccount', label: '银行账号', wide: true },
+    { key: 'address', label: '地址', wide: true },
+    { key: 'legalRep', label: '法定代表人' },
+    { key: 'phone', label: '电话' },
+    { key: 'email', label: '邮箱', wide: true },
+    { key: 'contact', label: '合同联系人' },
+    { key: 'contactPhone', label: '联系人手机号' },
+  ];
+  return (
+    <div className="rounded-md border border-steel-200 overflow-hidden">
+      <div className="px-3 py-2 bg-slate-50 text-sm font-medium text-steel-700 border-b border-steel-200">{title}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[1080px]">
+          <thead>
+            <tr className="bg-slate-50/80 text-xs text-steel-500">
+              {cols.map((c) => (
+                <th key={c.key} className="px-2 py-2 text-left font-medium whitespace-nowrap">{c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              {cols.map((c) => (
+                <td key={c.key} className="px-2 py-2">
+                  <input
+                    type="text"
+                    value={party[c.key] || ''}
+                    onChange={(e) => onChange({ ...party, [c.key]: e.target.value })}
+                    className={`${formInputCls()} ${c.wide ? 'min-w-[140px]' : 'min-w-[90px]'}`}
+                  />
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export default function ContractDocumentFormPage() {
   const navigate = useNavigate();
@@ -65,124 +114,313 @@ export default function ContractDocumentFormPage() {
   const isEdit = mode === 'edit';
   const existingData = isEdit ? getContractDocumentById(contractId) : null;
 
-  const [formData, setFormData] = useState<ContractDocument>(existingData || { ...emptyDoc });
-  const [activeSection, setActiveSection] = useState('basic');
+  const [formData, setFormData] = useState<ContractDocument>(() => {
+    const base = existingData || createEmptyContractDocument();
+    const paymentConditions = normalizePaymentConditions(base.paymentConditions, {
+      prepay: base.prepayCondition,
+      progress: base.progressPayCondition,
+      warranty: base.warrantyPayCondition,
+    });
+    return {
+      ...base,
+      partyA: { ...base.partyA, contactPhone: base.partyA?.contactPhone || '' },
+      partyB: { ...base.partyB, contactPhone: base.partyB?.contactPhone || '' },
+      involvedStages: [...(base.involvedStages || [])],
+      paymentConditions,
+      assessmentAgreements: [...(base.assessmentAgreements || [])],
+    };
+  });
+  const [feeLines, setFeeLines] = useState<ContractFeeLine[]>(
+    () =>
+      existingData?.feeLines?.length
+        ? normalizeContractFeeLines(existingData.feeLines)
+        : generateContractFeeLines(0).map((l) => ({ ...l, contractAmount: 0, amountExclTax: 0 }))
+  );
+  const [uploads, setUploads] = useState<AttachmentUploadMap>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState('');
-  const [showAmountChange, setShowAmountChange] = useState(false);
-  const [showMaterialChange, setShowMaterialChange] = useState(false);
-  const [showBudgetView, setShowBudgetView] = useState(false);
+  const [activeSection, setActiveSection] = useState('context');
+  const [showDemandPick, setShowDemandPick] = useState(false);
+  const [showAssessmentPick, setShowAssessmentPick] = useState(false);
+  const [taxOpenRow, setTaxOpenRow] = useState<string | null>(null);
+
+  const attachConfigs = useMemo(() => getContractDocumentAttachmentConfigs(), []);
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const attachRef = useRef<HTMLDivElement | null>(null);
 
-  // Amount Change Modal State
-  const [amtFormData, setAmtFormData] = useState({
-    changeType: '订约',
-    changeUnit: '炼铁事业部',
-    changeAmount: 0,
-    changeDesc: '',
-    taxDetails: generateTaxDetails().map(t => ({ ...t, amountWithTax: 0 })),
-    budgetAllocations: generateBudgetAllocations().map(b => ({ ...b, currentOccupied: 0, balanceAmount: b.estimateAmount - b.demandOccupied - b.contractOccupied })),
-  });
-  const [showAmtApprovalFlow, setShowAmtApprovalFlow] = useState(false);
-  const [showAmtBudget, setShowAmtBudget] = useState(false);
-  const [amtApprovalNodes, setAmtApprovalNodes] = useState<ApprovalNodeConfig[]>([
-    { id: '1', name: '部门负责人审批', approver: '' },
-    { id: '2', name: '分管领导审批', approver: '' },
-  ]);
-  const [amtApprovalName, setAmtApprovalName] = useState('');
-
-  // Material Change Modal State
-  const [matFormData, setMatFormData] = useState({
-    changeType: '订约',
-    changeUnit: 'ERP系统-炼铁事业部',
-    changeAmount: 0,
-    changeDesc: '',
-    budgetAllocations: generateBudgetAllocations().map(b => ({ ...b, currentOccupied: 0, balanceAmount: b.estimateAmount - b.demandOccupied - b.contractOccupied })),
-  });
-  const [showMatApprovalFlow, setShowMatApprovalFlow] = useState(false);
-  const [showMatBudget, setShowMatBudget] = useState(false);
-  const [matApprovalNodes, setMatApprovalNodes] = useState<ApprovalNodeConfig[]>([
-    { id: '1', name: '部门负责人审批', approver: '' },
-    { id: '2', name: '分管领导审批', approver: '' },
-  ]);
-  const [matApprovalName, setMatApprovalName] = useState('');
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2000);
+  const buildDemoUploads = (doc: ContractDocument): AttachmentUploadMap => {
+    const map: AttachmentUploadMap = {};
+    const demoNames = [
+      doc.attachments?.[0] || '技术协议.pdf',
+      doc.bidLetterFile || '中标通知书.pdf',
+      doc.attachments?.[1] || doc.contractTextFile || '',
+    ];
+    attachConfigs.forEach((cfg, idx) => {
+      const name = demoNames[idx];
+      map[cfg.id] = name ? [{ id: `${cfg.id}-demo`, name, size: 180000 + idx * 20000 }] : [];
+    });
+    return map;
   };
 
-  const handleChange = (field: string, value: unknown) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
+  const planDays = useMemo(
+    () => calcDaysBetween(formData.planStartDate, formData.planEndDate),
+    [formData.planStartDate, formData.planEndDate]
+  );
+  const feeTotals = useMemo(() => calcContractFeeTotals(feeLines), [feeLines]);
 
-  const handleSave = () => {
-    if (!formData.contractName.trim()) { showToast('合同名称不能为空'); return; }
-    if (!formData.contractType) { showToast('合同类型不能为空'); return; }
-    if (!formData.contractorNo.trim()) { showToast('承包商编号不能为空'); return; }
-    if (!formData.purchaseMethod) { showToast('采购方式不能为空'); return; }
-    if (!formData.contractAttr) { showToast('合同属性不能为空'); return; }
-    if (!formData.planStartDate) { showToast('计划开工日期不能为空'); return; }
-    if (!formData.planEndDate) { showToast('计划竣工日期不能为空'); return; }
-    if (!formData.contractAmount) { showToast('订约金额不能为空'); return; }
-    if (!formData.mainContent.trim()) { showToast('主要内容不能为空'); return; }
-    showToast('保存成功，合同状态为暂存');
-  };
-
-  const handleSubmit = () => {
-    if (!formData.contractName.trim()) { showToast('合同名称不能为空'); return; }
-    if (!formData.contractType) { showToast('合同类型不能为空'); return; }
-    if (!formData.contractorNo.trim()) { showToast('承包商编号不能为空'); return; }
-    if (!formData.purchaseMethod) { showToast('采购方式不能为空'); return; }
-    if (!formData.contractAttr) { showToast('合同属性不能为空'); return; }
-    if (!formData.planStartDate) { showToast('计划开工日期不能为空'); return; }
-    if (!formData.planEndDate) { showToast('计划竣工日期不能为空'); return; }
-    if (!formData.contractAmount) { showToast('订约金额不能为空'); return; }
-    if (!formData.mainContent.trim()) { showToast('主要内容不能为空'); return; }
-    showToast('已推送至法务系统，状态变更为待法务审核');
-  };
-
-  const scrollToSection = (key: string) => {
-    setActiveSection(key);
-    const el = sectionRefs.current[key];
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  useEffect(() => {
+    if (existingData) {
+      const paymentConditions = normalizePaymentConditions(existingData.paymentConditions, {
+        prepay: existingData.prepayCondition,
+        progress: existingData.progressPayCondition,
+        warranty: existingData.warrantyPayCondition,
+      });
+      setFormData({
+        ...existingData,
+        partyA: { ...existingData.partyA, contactPhone: existingData.partyA?.contactPhone || '' },
+        partyB: { ...existingData.partyB, contactPhone: existingData.partyB?.contactPhone || '' },
+        involvedStages: [...(existingData.involvedStages || [])],
+        paymentConditions,
+        assessmentAgreements: [...(existingData.assessmentAgreements || [])],
+      });
+      setFeeLines(
+        existingData.feeLines?.length
+          ? normalizeContractFeeLines(existingData.feeLines)
+          : generateContractFeeLines(existingData.contractAmount)
+      );
+      setUploads(buildDemoUploads(existingData));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingData?.id]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) setActiveSection(entry.target.getAttribute('data-section') || '');
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.getAttribute('data-section') || '');
+          }
         });
       },
       { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
     );
-    sections.forEach(s => {
+    sections.forEach((s) => {
       const el = sectionRefs.current[s.key];
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
   }, []);
 
-  const isSupervisor = formData.contractType === '监理';
-  const isFramework = formData.frameworkContract === '是';
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
+  };
 
-  const inputClass = 'flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500';
-  const disabledClass = 'flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500';
-  const selectClass = 'flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500';
+  const patch = <K extends keyof ContractDocument>(field: K, value: ContractDocument[K]) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((e) => {
+      const next = { ...e };
+      delete next[String(field)];
+      return next;
+    });
+  };
+
+  const toggleInvolvedStage = (stage: string) => {
+    setFormData((prev) => {
+      const cur = prev.involvedStages || [];
+      const next = cur.includes(stage) ? cur.filter((s) => s !== stage) : [...cur, stage];
+      return { ...prev, involvedStages: next };
+    });
+  };
+
+  const syncLegacyPaymentFields = (items: PaymentConditionItem[]) => {
+    const findContent = (keyword: string) =>
+      items.find((i) => i.title.includes(keyword))?.content || '';
+    return {
+      prepayCondition: findContent('预付'),
+      progressPayCondition: findContent('进度'),
+      warrantyPayCondition: findContent('质保'),
+    };
+  };
+
+  const updatePaymentConditionContent = (id: string, value: string) => {
+    setFormData((prev) => {
+      const items = (prev.paymentConditions || []).map((item) =>
+        item.id === id ? { ...item, content: value.slice(0, 1000) } : item,
+      );
+      return { ...prev, paymentConditions: items, ...syncLegacyPaymentFields(items) };
+    });
+  };
+
+  const applyAssessmentAgreements = (rows: ContractAssessmentAgreement[]) => {
+    setFormData((prev) => ({ ...prev, assessmentAgreements: rows }));
+    setShowAssessmentPick(false);
+    showToast(rows.length > 0 ? `已选择 ${rows.length} 项考核制度` : '已清空考核约定');
+  };
+
+  const removeAssessmentAgreement = (id: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      assessmentAgreements: (prev.assessmentAgreements || []).filter((a) => a.id !== id),
+    }));
+  };
+
+  const patchSuffix = (suffix: string) => {
+    const next = suffix.slice(0, 30);
+    setFormData((prev) => ({
+      ...prev,
+      contractNameSuffix: next,
+      contractName: buildContractFullName(prev.projectName, next),
+    }));
+    setErrors((e) => {
+      const nextErr = { ...e };
+      delete nextErr.contractNameSuffix;
+      return nextErr;
+    });
+  };
+
+  const patchFee = (feeType: string, field: keyof ContractFeeLine, value: string | string[] | number) => {
+    setFeeLines((prev) =>
+      prev.map((l) => {
+        if (l.feeType !== feeType) return l;
+        const next = { ...l, [field]: value } as ContractFeeLine;
+        if (field === 'contractAmount' || field === 'taxRates') {
+          const amt = field === 'contractAmount' ? Number(value) || 0 : next.contractAmount;
+          const rates = field === 'taxRates' ? (value as string[]) : next.taxRates;
+          next.contractAmount = amt;
+          next.taxRates = rates;
+          next.amountExclTax = calcFeeAmountExclTax(amt, rates);
+        }
+        return next;
+      })
+    );
+  };
+
+  const toggleTaxRate = (feeType: string, rate: string) => {
+    const line = feeLines.find((l) => l.feeType === feeType);
+    if (!line) return;
+    const has = line.taxRates.includes(rate);
+    patchFee(feeType, 'taxRates', has ? line.taxRates.filter((r) => r !== rate) : [...line.taxRates, rate]);
+  };
+
+  const applyDemand = ({ demand, project }: DemandSelectRow) => {
+    const suffix = formData.contractNameSuffix || '';
+    const lines = generateContractFeeLines(0, demand.demandAmount).map((l) => ({
+      ...l,
+      contractAmount: 0,
+      amountExclTax: 0,
+    }));
+    setFormData((prev) => ({
+      ...prev,
+      demandId: demand.id,
+      demandName: demand.demandName,
+      demandNo: demand.demandNo,
+      approvalNo: demand.approvalNo || project.approvalNo,
+      projectName: project.name,
+      implementUnit: project.implementUnit,
+      projectManager: project.projectManager,
+      applicant: demand.applicant || prev.applicant || '王小明',
+      applyDept: demand.demandDept || prev.applyDept,
+      applyTime: demand.applyTime || prev.applyTime,
+      contractName: buildContractFullName(project.name, suffix),
+      bidEvaluationDoc: `招标评定书(${demand.demandNo.replace(/\D/g, '') || '12341231'})`,
+      bidBondAmount: Math.round(demand.demandAmount * 0.025 * 100) / 100,
+      awardAmount: 0,
+      quotationMethod: demand.quotationMethod || prev.quotationMethod || '',
+      planStartDate: prev.planStartDate || project.startDate || '',
+      planEndDate: prev.planEndDate || project.endDate || '',
+    }));
+    setFeeLines(lines);
+    setShowDemandPick(false);
+    setErrors((e) => {
+      const next = { ...e };
+      delete next.demandName;
+      return next;
+    });
+    showToast('已带入需求及项目信息');
+  };
+
+  const validate = (forSubmit: boolean) => {
+    const e: Record<string, string> = {};
+    if (!formData.demandName.trim()) e.demandName = '请选择需求名称';
+    if (!formData.projectName.trim()) e.projectName = '请先选择需求以带入项目信息';
+    if (!formData.contractNameSuffix.trim()) e.contractNameSuffix = '请填写合同名称';
+    else if (formData.contractNameSuffix.length > 30) e.contractNameSuffix = '合同名称后缀最多30字';
+    if (!formData.currency) e.currency = '请选择币种';
+    if (!formData.planStartDate) e.planStartDate = '请选择合同计划开工时间';
+    if (!formData.planEndDate) e.planEndDate = '请选择合同计划完工时间';
+    if (formData.planStartDate && formData.planEndDate && formData.planEndDate < formData.planStartDate) {
+      e.planEndDate = '完工时间不能早于开工时间';
+    }
+    if (!formData.handlerDept || !formData.handlerName) e.handler = '请选择合同经办人';
+    if (!formData.contractDate) e.contractDate = '请选择签订日期';
+    if (!formData.signDept) e.signDept = '请选择签约部门';
+    if (!formData.useDept) e.useDept = '请选择使用部门';
+    if (feeTotals.contractAmount <= 0) e.fee = '合同金额合计须大于0';
+    feeLines.forEach((l) => {
+      if (l.contractAmount < 0) e[`fee_${l.feeType}`] = '合同金额不能为负';
+      else if (l.contractAmount > l.availableAmount + 1e-9) e[`fee_${l.feeType}`] = '不能大于可用金额';
+    });
+    if (!formData.partyA.companyName.trim()) e.partyA = '请完善甲方企业名称';
+    if (!formData.partyB.companyName.trim()) e.partyB = '请完善乙方企业名称';
+    if (forSubmit) {
+      attachConfigs
+        .filter((c) => c.required)
+        .forEach((c) => {
+          if (!(uploads[c.id]?.length)) e[`attach_${c.id}`] = `请上传「${c.docName}」`;
+        });
+    }
+    setErrors(e);
+    return e;
+  };
+
+  const handleSave = () => {
+    const e = validate(false);
+    if (Object.keys(e).length) {
+      showToast(Object.values(e)[0]);
+      return;
+    }
+    showToast(isEdit ? '保存成功' : '保存成功，合同状态为暂存');
+  };
+
+  const handleSubmit = () => {
+    const e = validate(true);
+    if (Object.keys(e).length) {
+      showToast(Object.values(e)[0]);
+      if (Object.keys(e).some((k) => k.startsWith('attach_'))) {
+        attachRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+    showToast(isEdit ? '提交成功，已更新合同资料' : '提交成功，已推送至法务系统审核');
+    setTimeout(() => {
+      if (isEdit && contractId) navigate(`/project-contract/document/detail?contractId=${contractId}`);
+      else navigate('/project-contract/document');
+    }, 1200);
+  };
+
+  const scrollToSection = (key: string) => {
+    setActiveSection(key);
+    sectionRefs.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <Layout>
-      <div className="flex gap-5">
-        {/* Left Anchor Nav */}
+      <div className="flex gap-5 pb-8">
         <div className="w-40 flex-shrink-0">
-          <div className="sticky top-20 bg-white rounded-lg border border-slate-200 p-3">
-            <div className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">页面导航</div>
+          <div className="sticky top-20 bg-white rounded-lg border border-steel-200 p-3">
+            <div className="text-xs font-semibold text-steel-500 mb-2 tracking-wider">页面导航</div>
             <nav className="space-y-1">
-              {sections.map(s => (
+              {sections.map((s) => (
                 <button
                   key={s.key}
+                  type="button"
                   onClick={() => scrollToSection(s.key)}
-                  className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors cursor-pointer whitespace-nowrap ${activeSection === s.key ? 'bg-emerald-50 text-emerald-700 font-medium' : 'text-slate-600 hover:bg-slate-50'}`}
+                  className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    activeSection === s.key
+                      ? 'bg-emerald-50 text-emerald-700 font-medium'
+                      : 'text-steel-600 hover:bg-slate-50'
+                  }`}
                 >
                   {s.label}
                 </button>
@@ -191,668 +429,585 @@ export default function ContractDocumentFormPage() {
           </div>
         </div>
 
-        {/* Right Form */}
-        <div className="flex-1 bg-white rounded-lg border border-slate-200 p-5">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-6">
-            <h1 className="text-lg font-semibold text-slate-800">{isEdit ? '合同修改' : '合同新增'}</h1>
+        <div className="flex-1 space-y-4 min-w-0">
+          <div className="flex items-center justify-between bg-white rounded-lg border border-steel-200 px-5 py-3">
+            <div>
+              <h1 className="text-lg font-semibold text-steel-800">{isEdit ? '合同编辑' : '合同新增'}</h1>
+              <p className="text-xs text-steel-400 mt-0.5">先选择需求计划，系统自动带入项目信息后再完善合同资料</p>
+            </div>
             <div className="flex items-center gap-2">
-              <button onClick={handleSubmit} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-send-plane-line" /></div>
-                提交
-              </button>
-              <button onClick={handleSave} className="px-4 py-1.5 text-sm text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-save-line" /></div>
-                保存
-              </button>
-              <button onClick={() => setShowAmountChange(true)} className="px-3 py-1.5 text-sm text-amber-700 border border-amber-200 rounded-md hover:bg-amber-50 cursor-pointer whitespace-nowrap">合同金额异动</button>
-              <button onClick={() => setShowMaterialChange(true)} className="px-3 py-1.5 text-sm text-violet-700 border border-violet-200 rounded-md hover:bg-violet-50 cursor-pointer whitespace-nowrap">甲供材异动</button>
-              <button onClick={() => setShowBudgetView(true)} className="px-3 py-1.5 text-sm text-teal-700 border border-teal-200 rounded-md hover:bg-teal-50 cursor-pointer whitespace-nowrap">概算分配查看</button>
-              <button onClick={() => navigate('/project-contract/document')} className="px-3 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-close-line" /></div>
+              {isEdit && contractId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/project-contract/document/detail?contractId=${contractId}`)}
+                  className="px-3 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                >
+                  查看详情
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/project-contract/document')}
+                className="px-4 py-1.5 text-sm text-steel-600 border border-steel-300 rounded-md hover:bg-slate-50 cursor-pointer"
+              >
                 取消
               </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                className="px-4 py-1.5 text-sm text-emerald-700 border border-emerald-300 rounded-md hover:bg-emerald-50 cursor-pointer"
+              >
+                保存
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer"
+                style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}
+              >
+                提交
+              </button>
             </div>
           </div>
 
-          {/* Basic Info */}
-          <div ref={el => { sectionRefs.current['basic'] = el; }} data-section="basic" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-emerald-500" />
-              <span className="text-sm font-semibold text-slate-800">合同基本信息</span>
+          {/* 项目信息（选择需求后自动带入） */}
+          <div
+            ref={(el) => { sectionRefs.current.context = el; }}
+            data-section="context"
+            className="bg-white rounded-lg border border-steel-200 px-5 py-4"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-8 gap-y-3 text-sm">
+              {[
+                ['项目名称', formData.projectName],
+                ['立项号', formData.approvalNo],
+                ['项目提报单位', formData.reportUnit],
+                ['实施主管部门', formData.implementUnit],
+                ['项目负责人', formData.projectManager],
+                ['申请人', formData.applicant],
+                ['申请部门', formData.applyDept],
+                ['申请时间', formData.applyTime],
+              ].map(([label, value]) => (
+                <div key={label} className="flex gap-2">
+                  <span className="text-steel-400 w-[88px] flex-shrink-0 text-right">{label}</span>
+                  <span className="text-steel-800">{value || '—'}</span>
+                </div>
+              ))}
             </div>
-            <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>立项号</span>
-                <div className="relative flex-1">
-                  <input type="text" value={formData.approvalNo} onChange={e => handleChange('approvalNo', e.target.value)} className={inputClass} />
-                  {formData.approvalNo && <button onClick={() => handleChange('approvalNo', '')} className="absolute right-1 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"><i className="ri-close-circle-line text-xs" /></button>}
+            {errors.projectName && <p className="text-xs text-red-500 mt-2">{errors.projectName}</p>}
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.basic = el; }} data-section="basic">
+            <FormSection title="合同基本资料" icon="ri-file-list-3-line" subtitle="带 * 为必填项">
+              <div className={formRow2Cls}>
+                <FormField label="需求名称" required fullWidth error={errors.demandName}>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={formData.demandName}
+                      readOnly
+                      placeholder="请点击选择需求计划"
+                      className={formInputCls(errors.demandName, { readonly: true })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowDemandPick(true)}
+                      className="px-3 py-2 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700 cursor-pointer whitespace-nowrap flex-shrink-0"
+                    >
+                      选择
+                    </button>
+                  </div>
+                </FormField>
+
+                <FormField label="合同名称" required fullWidth error={errors.contractNameSuffix}>
+                  <div className="flex gap-0 rounded-md overflow-hidden border border-steel-200 focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500">
+                    <span className="px-3 py-2 text-sm bg-slate-100 text-steel-500 whitespace-nowrap max-w-[45%] truncate border-r border-steel-200">
+                      {formData.projectName || '（项目名称自动带入）'}
+                    </span>
+                    <input
+                      type="text"
+                      value={formData.contractNameSuffix}
+                      maxLength={30}
+                      onChange={(e) => patchSuffix(e.target.value)}
+                      placeholder="请输入，30字以内"
+                      className="flex-1 px-3 py-2 text-sm border-0 focus:outline-none bg-white"
+                    />
+                  </div>
+                  <p className="text-xs text-steel-400 mt-1">
+                    完整名称：{buildContractFullName(formData.projectName, formData.contractNameSuffix) || '—'}
+                    （后缀 {formData.contractNameSuffix.length}/30）
+                  </p>
+                </FormField>
+
+                <FormField label="合同编号" required>
+                  <input
+                    type="text"
+                    value={formData.contractNo || (isEdit ? '' : '（保存后自动生成）')}
+                    readOnly
+                    className={formInputCls(undefined, { readonly: true })}
+                  />
+                </FormField>
+                <FormField label="币种" required error={errors.currency}>
+                  <select
+                    value={formData.currency}
+                    onChange={(e) => patch('currency', e.target.value)}
+                    className={formInputCls(errors.currency)}
+                  >
+                    {contractCurrencies.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="合同类型">
+                  <select
+                    value={formData.businessType}
+                    onChange={(e) => patch('businessType', e.target.value)}
+                    className={formInputCls()}
+                  >
+                    {contractBusinessTypes.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="报价方式">
+                  <select
+                    value={formData.quotationMethod || ''}
+                    onChange={(e) => patch('quotationMethod', e.target.value)}
+                    className={formInputCls() + ' cursor-pointer'}
+                  >
+                    <option value="">请选择</option>
+                    {quotationMethods.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="涉及阶段" fullWidth>
+                  <div className="flex flex-wrap items-center gap-5 py-1.5">
+                    {CONTRACT_INVOLVED_STAGES.map((stage) => {
+                      const checked = (formData.involvedStages || []).includes(stage);
+                      return (
+                        <label
+                          key={stage}
+                          className="inline-flex items-center gap-2 text-sm text-steel-700 cursor-pointer select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleInvolvedStage(stage)}
+                            className="w-4 h-4 rounded border-steel-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                          />
+                          {stage}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </FormField>
+                <FormField label="合同计划开工时间" required error={errors.planStartDate}>
+                  <input
+                    type="date"
+                    value={formData.planStartDate}
+                    onChange={(e) => patch('planStartDate', e.target.value)}
+                    className={formInputCls(errors.planStartDate)}
+                  />
+                </FormField>
+                <FormField label="合同计划完工时间" required error={errors.planEndDate}>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="date"
+                      value={formData.planEndDate}
+                      onChange={(e) => patch('planEndDate', e.target.value)}
+                      className={formInputCls(errors.planEndDate)}
+                    />
+                    <span className="text-sm text-red-600 whitespace-nowrap">合计工期：{planDays || '—'}天</span>
+                  </div>
+                </FormField>
+                <FormField label="合同经办人" required error={errors.handler}>
+                  <div className="flex gap-2">
+                    <select
+                      value={formData.handlerDept}
+                      onChange={(e) => patch('handlerDept', e.target.value)}
+                      className={formInputCls(errors.handler)}
+                    >
+                      <option value="">选择部门</option>
+                      {handlerDepts.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={formData.handlerName}
+                      onChange={(e) => patch('handlerName', e.target.value)}
+                      className={formInputCls(errors.handler)}
+                    >
+                      <option value="">选择人员</option>
+                      {handlerNames.map((n) => (
+                        <option key={n} value={n}>{n}</option>
+                      ))}
+                    </select>
+                  </div>
+                </FormField>
+                <FormField label="签订日期" required error={errors.contractDate}>
+                  <input
+                    type="date"
+                    value={formData.contractDate}
+                    onChange={(e) => patch('contractDate', e.target.value)}
+                    className={formInputCls(errors.contractDate)}
+                  />
+                </FormField>
+                <FormField label="签约部门" required error={errors.signDept}>
+                  <select
+                    value={formData.signDept}
+                    onChange={(e) => patch('signDept', e.target.value)}
+                    className={formInputCls(errors.signDept)}
+                  >
+                    <option value="">请选择</option>
+                    {signDepts.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="使用部门" required error={errors.useDept}>
+                  <select
+                    value={formData.useDept}
+                    onChange={(e) => patch('useDept', e.target.value)}
+                    className={formInputCls(errors.useDept)}
+                  >
+                    <option value="">请选择</option>
+                    {useDepts.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="招标评定书">
+                  <input
+                    type="text"
+                    value={formData.bidEvaluationDoc || '—'}
+                    readOnly
+                    className={formInputCls(undefined, { readonly: true })}
+                  />
+                </FormField>
+                <FormField label="招标保证金">
+                  <input
+                    type="text"
+                    value={formData.bidBondAmount ? formatCurrency(formData.bidBondAmount) : '—'}
+                    readOnly
+                    className={formInputCls(undefined, { readonly: true })}
+                  />
+                </FormField>
+              </div>
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.fee = el; }} data-section="fee">
+            <FormSection
+              title="合同费用概算"
+              icon="ri-money-cny-circle-line"
+              subtitle={`中标总额: ${formatCurrency(formData.awardAmount || feeTotals.contractAmount)}`}
+              bodyClassName="p-0"
+            >
+              {errors.fee && <p className="px-5 pt-3 text-xs text-red-500">{errors.fee}</p>}
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[1100px]">
+                  <thead>
+                    <tr className="bg-slate-50 text-xs text-steel-600 border-b border-steel-200">
+                      <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">费用名称</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">项目实际金额(元)</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">占用金额(元)</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">可用金额(元)</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">当前需求占用金额(元)</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">合同金额(元)</th>
+                      <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">税率(多选)</th>
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">不含税金额(元)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {feeLines.map((line) => (
+                      <tr key={line.feeType} className="border-b border-slate-100">
+                        <td className="px-3 py-2 text-steel-700 whitespace-nowrap">{line.feeType}</td>
+                        <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.projectActualAmount)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.occupiedAmount)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-emerald-700">{formatCurrency(line.availableAmount)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.currentDemandOccupied)}</td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={line.contractAmount || ''}
+                            onChange={(e) =>
+                              patchFee(line.feeType, 'contractAmount', e.target.value === '' ? 0 : Number(e.target.value))
+                            }
+                            className={`${formInputCls(errors[`fee_${line.feeType}`])} text-right font-mono`}
+                          />
+                        </td>
+                        <td className="px-3 py-2 relative">
+                          <button
+                            type="button"
+                            onClick={() => setTaxOpenRow(taxOpenRow === line.feeType ? null : line.feeType)}
+                            className="w-full px-2 py-1.5 text-left text-sm border border-steel-200 rounded-md bg-white hover:bg-slate-50 cursor-pointer"
+                          >
+                            {line.taxRates.length ? line.taxRates.join('、') : '请选择'}
+                          </button>
+                          {taxOpenRow === line.feeType && (
+                            <div className="absolute z-20 mt-1 w-40 bg-white border border-steel-200 rounded-md shadow-lg p-2 space-y-1">
+                              {feeTaxRateOptions.map((rate) => (
+                                <label key={rate} className="flex items-center gap-2 text-sm text-steel-700 cursor-pointer px-1 py-0.5 hover:bg-slate-50 rounded">
+                                  <input
+                                    type="checkbox"
+                                    checked={line.taxRates.includes(rate)}
+                                    onChange={() => toggleTaxRate(line.feeType, rate)}
+                                  />
+                                  {rate}
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-steel-700">{formatCurrency(line.amountExclTax)}</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-slate-50 font-medium">
+                      <td className="px-3 py-2.5 text-steel-800">合计</td>
+                      <td colSpan={4} />
+                      <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.contractAmount)}</td>
+                      <td />
+                      <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.amountExclTax)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.payment = el; }} data-section="payment">
+            <FormSection
+              title="付款条件"
+              icon="ri-file-text-line"
+              subtitle="未涉及的付款项无需输入付款条件，涉及到的付款项写明详细付款条件。"
+            >
+              <div className="space-y-4">
+                {(formData.paymentConditions || []).map((item) => (
+                  <div key={item.id} className="space-y-4">
+                    {item.id === 'pc-prepay' && (
+                      <div className={formRow2Cls}>
+                        {FEE_PREPAY_AMOUNT_FIELDS.map((f) => {
+                          const feeContractAmt =
+                            feeLines.find((l) => l.feeType === f.feeType)?.contractAmount || 0;
+                          const amount = Number(formData[f.key]) || 0;
+                          const ratioText = calcFeePrepayRatioPercent(amount, feeContractAmt);
+                          return (
+                            <FormField key={f.key} label={f.label}>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={formData[f.key] || ''}
+                                  onChange={(e) =>
+                                    patch(f.key, e.target.value === '' ? 0 : Number(e.target.value) || 0)
+                                  }
+                                  placeholder="请输入"
+                                  className={`${formInputCls()} flex-1 min-w-0`}
+                                />
+                                <span className="text-sm text-sky-700 tabular-nums font-semibold whitespace-nowrap w-16 text-right">
+                                  {ratioText}
+                                </span>
+                              </div>
+                            </FormField>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <FormField label={item.title} fullWidth topAlign>
+                      <textarea
+                        rows={3}
+                        maxLength={1000}
+                        value={item.content}
+                        onChange={(e) => updatePaymentConditionContent(item.id, e.target.value)}
+                        placeholder="涉及本项时请写明详细付款条件（比例、申报与支付要求等），限制1000字"
+                        className={formInputCls() + ' resize-y min-h-[72px]'}
+                      />
+                      <p className="text-xs text-steel-400 mt-1 text-right">{item.content.length}/1000</p>
+                    </FormField>
+                  </div>
+                ))}
+                <div className={formRow2Cls}>
+                  <FormField label="承兑比例">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formData.acceptanceRatio || ''}
+                      onChange={(e) => patch('acceptanceRatio', Number(e.target.value) || 0)}
+                      className={formInputCls()}
+                    />
+                  </FormField>
+                  <FormField label="电汇比例">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formData.wireTransferRatio || ''}
+                      onChange={(e) => patch('wireTransferRatio', Number(e.target.value) || 0)}
+                      className={formInputCls()}
+                    />
+                  </FormField>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">合同编号</span>
-                <input type="text" value={formData.contractNo} disabled className={disabledClass} placeholder="系统自动生成" />
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.assessment = el; }} data-section="assessment">
+            <FormSection
+              title="合同考核约定"
+              icon="ri-file-warning-line"
+              subtitle="从考核事项管理中多选制度；可删除已选项"
+            >
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-xs text-steel-400">
+                  已选 {(formData.assessmentAgreements || []).length} 项
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAssessmentPick(true)}
+                  className="px-3 py-1.5 text-sm text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer"
+                >
+                  <i className="ri-add-line mr-1" />
+                  新增
+                </button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>合同名称</span>
-                <input type="text" value={formData.contractName} onChange={e => handleChange('contractName', e.target.value)} className={inputClass} maxLength={100} />
+              <div className="overflow-x-auto border border-steel-200 rounded-lg">
+                <table className="w-full text-sm min-w-[960px]">
+                  <thead className="bg-slate-50">
+                    <tr className="border-b border-steel-200">
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600 w-14">序号</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">制度编号</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核制度简称</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核类型</th>
+                      <th className="px-3 py-2 text-right text-xs font-semibold text-steel-600">考核金额（元）</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">部门</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">制度详情</th>
+                      <th className="px-3 py-2 text-center text-xs font-semibold text-steel-600">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(formData.assessmentAgreements || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-3 py-8 text-center text-sm text-steel-400">
+                          暂无考核约定，请点击「新增」从制度库选择
+                        </td>
+                      </tr>
+                    ) : (
+                      (formData.assessmentAgreements || []).map((row, idx) => (
+                        <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="px-3 py-2 text-steel-500">{idx + 1}</td>
+                          <td className="px-3 py-2 font-mono whitespace-nowrap">{row.code}</td>
+                          <td className="px-3 py-2 font-medium">{row.shortName}</td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
+                                assessmentTypeStyle[row.assessmentType]
+                              }`}
+                            >
+                              {row.assessmentType}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                            {formatAssessmentAmount(row.amountYuan)}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">{row.department}</td>
+                          <td className="px-3 py-2 max-w-[240px]">
+                            <span className="line-clamp-2" title={row.detail}>
+                              {row.detail}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => removeAssessmentAgreement(row.id)}
+                              className="text-sm text-red-600 hover:underline cursor-pointer"
+                            >
+                              删除
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>合同类型</span>
-                <select value={formData.contractType} onChange={e => handleChange('contractType', e.target.value)} className={selectClass}>
-                  {contractCategories.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.party = el; }} data-section="party">
+            <FormSection title="签约信息" icon="ri-building-4-line">
+              {(errors.partyA || errors.partyB) && (
+                <p className="text-xs text-red-500">{errors.partyA || errors.partyB}</p>
+              )}
+              <div className="space-y-4">
+                <PartyTable title="甲方" party={formData.partyA} onChange={(p) => patch('partyA', p)} />
+                <PartyTable
+                  title="乙方"
+                  party={formData.partyB}
+                  onChange={(p) => {
+                    patch('partyB', p);
+                    patch('contractorName', p.companyName);
+                    patch('partyBManager', p.contact || p.legalRep);
+                  }}
+                />
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>承包商编号</span>
-                <input type="text" value={formData.contractorNo} onChange={e => handleChange('contractorNo', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">承包商名称</span>
-                <input type="text" value={formData.contractorName} onChange={e => handleChange('contractorName', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>采购方式</span>
-                <select value={formData.purchaseMethod} onChange={e => handleChange('purchaseMethod', e.target.value)} className={selectClass}>
-                  <option value="">请选择</option>
-                  {purchaseMethods.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">采购方式说明</span>
-                <input type="text" value={formData.purchaseMethodDesc} onChange={e => handleChange('purchaseMethodDesc', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">特殊原因备注</span>
-                <input type="text" value={formData.specialReason} onChange={e => handleChange('specialReason', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>合同属性</span>
-                <select value={formData.contractAttr} onChange={e => handleChange('contractAttr', e.target.value)} className={selectClass}>
-                  <option value="">请选择</option>
-                  {contractAttrs.map(a => <option key={a} value={a}>{a}</option>)}
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">框架合同</span>
-                <select value={formData.frameworkContract} onChange={e => handleChange('frameworkContract', e.target.value)} className={selectClass}>
-                  <option value="否">否</option>
-                  <option value="是">是</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">框架下合同</span>
-                <select value={formData.underFramework} onChange={e => handleChange('underFramework', e.target.value)} className={isFramework ? disabledClass : selectClass} disabled={isFramework}>
-                  <option value="否">否</option>
-                  <option value="是">是</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">中标通知书</span>
-                <div className="flex items-center gap-1 flex-1">
-                  <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                    <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>上传
-                  </button>
-                  {formData.bidLetterFile && <span className="text-xs text-slate-400 truncate">{formData.bidLetterFile}</span>}
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.body = el; }} data-section="body">
+            <FormSection title="合同正文" icon="ri-article-line" subtitle="演示预览">
+              <div className="rounded-md border border-steel-200 bg-slate-50/60 p-5 max-h-[320px] overflow-y-auto">
+                <h4 className="text-center text-base font-semibold text-steel-800 mb-4">产品销售合同</h4>
+                <div className="space-y-3 text-sm text-steel-600 leading-relaxed">
+                  <p>甲方：{formData.partyA.companyName || '—'}</p>
+                  <p>乙方：{formData.partyB.companyName || '—'}</p>
+                  <p>
+                    就「{buildContractFullName(formData.projectName, formData.contractNameSuffix) || '本项目'}」达成如下协议。
+                    需求：{formData.demandName || '—'}（{formData.demandNo || '—'}）。
+                  </p>
+                  <p>
+                    合同含税金额 {formatCurrency(feeTotals.contractAmount)} 元，不含税金额 {formatCurrency(feeTotals.amountExclTax)} 元；
+                    计划工期 {planDays || '—'} 天。
+                  </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">附件上传</span>
-                <div className="flex items-center gap-1 flex-1">
-                  <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                    <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>上传
-                  </button>
-                  <span className="text-xs text-slate-400">{formData.attachments.length}个文件</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">合同文本</span>
-                <div className="flex items-center gap-1 flex-1">
-                  <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                    <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>上传
-                  </button>
-                  {formData.contractTextFile && <span className="text-xs text-slate-400 truncate">{formData.contractTextFile}</span>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">安全B证附件</span>
-                <div className="flex items-center gap-1 flex-1">
-                  <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                    <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>上传
-                  </button>
-                  {formData.safetyBCert && <span className="text-xs text-slate-400 truncate">{formData.safetyBCert}</span>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">安全B证编号</span>
-                <input type="text" value={formData.safetyBCertNo} onChange={e => handleChange('safetyBCertNo', e.target.value)} className={inputClass} placeholder="请输入安全B证编号" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">建造师证书</span>
-                <div className="flex items-center gap-1 flex-1">
-                  <button className="px-3 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1">
-                    <div className="w-4 h-4 flex items-center justify-center"><i className="ri-upload-cloud-line" /></div>上传
-                  </button>
-                  {formData.builderCert && <span className="text-xs text-slate-400 truncate">{formData.builderCert}</span>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">监理总监</span>
-                <select value={formData.supervisorEngineer} onChange={e => handleChange('supervisorEngineer', e.target.value)} className={isSupervisor ? selectClass : disabledClass} disabled={!isSupervisor}>
-                  <option value="">{isSupervisor ? '请选择' : '仅监理合同可选'}</option>
-                  <option value="张监理">张监理</option>
-                  <option value="李监理">李监理</option>
-                  <option value="王监理">王监理</option>
-                  <option value="陈监理">陈监理</option>
-                </select>
-              </div>
-            </div>
+            </FormSection>
           </div>
 
-          {/* Date Section */}
-          <div ref={el => { sectionRefs.current['date'] = el; }} data-section="date" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-blue-500" />
-              <span className="text-sm font-semibold text-slate-800">日期与期限</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>计划开工日期</span>
-                <input type="date" value={formData.planStartDate} onChange={e => handleChange('planStartDate', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>计划竣工日期</span>
-                <input type="date" value={formData.planEndDate} onChange={e => handleChange('planEndDate', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>订约日期</span>
-                <input type="date" value={formData.contractDate} onChange={e => handleChange('contractDate', e.target.value)} className={inputClass} />
-              </div>
-            </div>
-          </div>
-
-          {/* Payment Ratio Section */}
-          <div ref={el => { sectionRefs.current['payment'] = el; }} data-section="payment" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-amber-500" />
-              <span className="text-sm font-semibold text-slate-800">付款比例</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">建安折扣比例(%)</span>
-                <input type="number" step="1" value={formData.jiananDiscountRatio} onChange={e => handleChange('jiananDiscountRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">建安付款比例(%)</span>
-                <input type="number" step="1" value={formData.jiananPaymentRatio} onChange={e => handleChange('jiananPaymentRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">建安质保金比例(%)</span>
-                <input type="number" step="1" value={formData.jiananWarrantyRatio} onChange={e => handleChange('jiananWarrantyRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">设备付款比例(%)</span>
-                <input type="number" step="1" value={formData.equipmentPaymentRatio} onChange={e => handleChange('equipmentPaymentRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">设备质保金比例(%)</span>
-                <input type="number" step="1" value={formData.equipmentWarrantyRatio} onChange={e => handleChange('equipmentWarrantyRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">监理付款比例(%)</span>
-                <input type="number" step="1" value={formData.supervisorPaymentRatio} onChange={e => handleChange('supervisorPaymentRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">监理质保金比例(%)</span>
-                <input type="number" step="1" value={formData.supervisorWarrantyRatio} onChange={e => handleChange('supervisorWarrantyRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">其他预付款比例(%)</span>
-                <input type="number" step="1" value={formData.otherPrepayRatio} onChange={e => handleChange('otherPrepayRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">其他质保金比例(%)</span>
-                <input type="number" step="1" value={formData.otherWarrantyRatio} onChange={e => handleChange('otherWarrantyRatio', Number(e.target.value))} className={inputClass} />
-              </div>
-            </div>
-          </div>
-
-          {/* Amount Section */}
-          <div ref={el => { sectionRefs.current['amount'] = el; }} data-section="amount" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-rose-500" />
-              <span className="text-sm font-semibold text-slate-800">金额信息</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28"><span className="text-red-500">*</span>订约金额(元)</span>
-                <input type="number" step="1" value={formData.contractAmount} onChange={e => handleChange('contractAmount', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">原始订约金额(元)</span>
-                <input type="text" value={formatCurrency(formData.originalAmount)} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">原始订约除税金额(元)</span>
-                <input type="text" value={formatCurrency(formData.originalExcludingTax)} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">原始订约税额(元)</span>
-                <input type="text" value={formatCurrency(formData.originalTax)} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">原始甲供材金额(元)</span>
-                <input type="number" step="1" value={formData.originalMaterialAmount} onChange={e => handleChange('originalMaterialAmount', Number(e.target.value))} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">决算进口金额(元)</span>
-                <input type="text" value={formData.settlementImportAmount ? formatCurrency(formData.settlementImportAmount) : '-'} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">决算进口日期</span>
-                <input type="text" value={formData.settlementImportDate || '-'} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">决算出口金额(元)</span>
-                <input type="text" value={formData.settlementExportAmount ? formatCurrency(formData.settlementExportAmount) : '-'} disabled className={disabledClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">决算出口日期</span>
-                <input type="text" value={formData.settlementExportDate || '-'} disabled className={disabledClass} />
-              </div>
-            </div>
-          </div>
-
-          {/* Personnel Section */}
-          <div ref={el => { sectionRefs.current['personnel'] = el; }} data-section="personnel" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-violet-500" />
-              <span className="text-sm font-semibold text-slate-800">人员信息</span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">乙方项目经理</span>
-                <input type="text" value={formData.partyBManager} onChange={e => handleChange('partyBManager', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">甲方代表</span>
-                <input type="text" value={formData.partyARep} onChange={e => handleChange('partyARep', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">施工队伍班组长</span>
-                <input type="text" value={formData.teamLeader} onChange={e => handleChange('teamLeader', e.target.value)} className={inputClass} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">人数解除管控编号</span>
-                <input type="text" value={formData.controlReleaseNo} onChange={e => handleChange('controlReleaseNo', e.target.value)} className={inputClass} />
-              </div>
-            </div>
-          </div>
-
-          {/* Other Info Section */}
-          <div ref={el => { sectionRefs.current['other'] = el; }} data-section="other" className="mb-8">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1 h-4 rounded-full bg-slate-500" />
-              <span className="text-sm font-semibold text-slate-800">其他信息</span>
-            </div>
-            <div className="grid grid-cols-1 gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="flex items-start gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28 mt-1"><span className="text-red-500">*</span>主要内容</span>
-                <textarea value={formData.mainContent} onChange={e => handleChange('mainContent', e.target.value)} rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-28">路线</span>
-                <input type="text" value={formData.route} onChange={e => handleChange('route', e.target.value)} className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Actions */}
-          <div className="flex items-center justify-center gap-3 pt-4 border-t border-slate-200">
-            <button onClick={handleSubmit} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-send-plane-line" /></div>提交
-            </button>
-            <button onClick={handleSave} className="px-6 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-save-line" /></div>保存
-            </button>
-            <button onClick={() => navigate('/project-contract/document')} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-arrow-go-back-line" /></div>返回
-            </button>
+          <div
+            ref={(el) => {
+              sectionRefs.current.attach = el;
+              attachRef.current = el;
+            }}
+            data-section="attach"
+          >
+            <AttachmentUploadSection
+              majorType="多选"
+              configs={attachConfigs}
+              uploads={uploads}
+              onChange={setUploads}
+              errors={errors}
+              sourceLabel="依据项目档案配置 · 合同资料管理"
+            />
           </div>
         </div>
       </div>
 
-      {/* Amount Change Full Modal */}
-      {showAmountChange && (
-        <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-10 pb-10 overflow-y-auto" onClick={() => setShowAmountChange(false)}>
-          <div className="bg-white rounded-lg shadow-lg w-[800px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <h3 className="text-base font-semibold text-slate-800">合同金额异动新增</h3>
-              <button onClick={() => setShowAmountChange(false)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"><i className="ri-close-line text-lg" /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">立项号</span>
-                  <div className="relative flex-1"><input type="text" value={formData.approvalNo} disabled className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" /><button className="absolute right-1 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 cursor-pointer"><i className="ri-close-circle-line text-xs" /></button></div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">合同编号</span>
-                  <div className="relative flex-1"><input type="text" value={formData.contractNo || '（保存后自动生成）'} disabled className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" /><button className="absolute right-1 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 cursor-pointer"><i className="ri-close-circle-line text-xs" /></button></div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">流水号</span>
-                  <input type="text" value="（系统自动生成）" disabled className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20"><span className="text-red-500">*</span>异动类型</span>
-                  <select value={amtFormData.changeType} onChange={e => setAmtFormData(prev => ({ ...prev, changeType: e.target.value }))} className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                    {changeTypes.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">异动单位</span>
-                  <input type="text" value={amtFormData.changeUnit} disabled className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20"><span className="text-red-500">*</span>异动金额(元)</span>
-                  <input type="number" step="1" value={amtFormData.changeAmount} onChange={e => setAmtFormData(prev => ({ ...prev, changeAmount: Number(e.target.value) }))} className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                </div>
-              </div>
-              <div>
-                <span className="text-xs text-slate-600 mb-1 block"><span className="text-red-500">*</span>异动说明</span>
-                <textarea value={amtFormData.changeDesc} onChange={e => setAmtFormData(prev => ({ ...prev, changeDesc: e.target.value }))} rows={2} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" maxLength={500} />
-              </div>
-              <div className="bg-red-50 border border-red-200 rounded-md px-3 py-2 text-xs text-red-600">
-                注意：建安、其他及设备【含税金额】各分配多少元，相应的【合同金额占用预算表】中建安、其他及设备也必须占用多少金额，尤其是总承包、系统集成类型合同一定要注意！
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-slate-700 mb-2">税费明细</div>
-                <div className="overflow-x-auto border border-slate-200 rounded-lg">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-50">
-                      <tr>
-                        <th className="px-2 py-2 text-xs text-slate-600 w-10">选择</th>
-                        <th className="px-2 py-2 text-xs text-slate-600">税率类型</th>
-                        <th className="px-2 py-2 text-xs text-slate-600">税目</th>
-                        <th className="px-2 py-2 text-xs text-slate-600">税率</th>
-                        <th className="px-2 py-2 text-xs text-slate-600">含税金额(元)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {amtFormData.taxDetails.map(td => (
-                        <tr key={td.id} className="border-b border-slate-100">
-                          <td className="px-2 py-1.5 text-center"><input type="checkbox" checked={td.selected} onChange={() => setAmtFormData(prev => ({ ...prev, taxDetails: prev.taxDetails.map(t => t.id === td.id ? { ...t, selected: !t.selected } : t) }))} className="w-4 h-4" /></td>
-                          <td className="px-2 py-1.5"><select value={td.taxType} onChange={e => setAmtFormData(prev => ({ ...prev, taxDetails: prev.taxDetails.map(t => t.id === td.id ? { ...t, taxType: e.target.value } : t) }))} className="w-full px-1 py-1 text-xs border border-slate-300 rounded bg-white">{taxTypes.map(t => <option key={t} value={t}>{t}</option>)}</select></td>
-                          <td className="px-2 py-1.5"><select value={td.taxItem} onChange={e => setAmtFormData(prev => ({ ...prev, taxDetails: prev.taxDetails.map(t => t.id === td.id ? { ...t, taxItem: e.target.value } : t) }))} className="w-full px-1 py-1 text-xs border border-slate-300 rounded bg-white">{taxItems.map(t => <option key={t} value={t}>{t}</option>)}</select></td>
-                          <td className="px-2 py-1.5"><select value={td.taxRate} onChange={e => setAmtFormData(prev => ({ ...prev, taxDetails: prev.taxDetails.map(t => t.id === td.id ? { ...t, taxRate: e.target.value } : t) }))} className="w-full px-1 py-1 text-xs border border-slate-300 rounded bg-white">{taxRates.map(t => <option key={t} value={t}>{t}</option>)}</select></td>
-                          <td className="px-2 py-1.5"><input type="number" step="1" value={td.amountWithTax} onChange={e => setAmtFormData(prev => ({ ...prev, taxDetails: prev.taxDetails.map(t => t.id === td.id ? { ...t, amountWithTax: Number(e.target.value) } : t) }))} className="w-28 px-1 py-1 text-xs border border-slate-300 rounded bg-white text-right font-mono" disabled={!td.selected} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {(() => {
-                  const taxTotal = amtFormData.taxDetails.filter(t => t.selected).reduce((s, t) => s + t.amountWithTax, 0);
-                  const isTaxValid = Math.abs(taxTotal - amtFormData.changeAmount) < 0.01;
-                  return (
-                    <div className="mt-1 flex items-center justify-between text-xs">
-                      <span className={isTaxValid ? 'text-emerald-600' : 'text-red-500'}>
-                        含税金额合计：{formatCurrency(taxTotal)}（{isTaxValid ? '与异动金额一致' : `与异动金额${taxTotal > amtFormData.changeAmount ? '超出' : '不足'}${formatCurrency(Math.abs(taxTotal - amtFormData.changeAmount))}元`}）
-                      </span>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-            <div className="flex items-center justify-center gap-3 px-5 py-3 border-t border-slate-200">
-              <button onClick={() => {
-                setShowAmountChange(false);
-                showToast('已保存金额异动数据，可在金额异动列表查看');
-              }} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-send-plane-line" /></div>呈核
-              </button>
-              <button onClick={() => { showToast('保存成功，状态为暂存'); setShowAmountChange(false); }} className="px-6 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap">保存</button>
-              <button onClick={() => setShowAmtBudget(true)} className="px-6 py-2 text-sm text-teal-700 border border-teal-200 rounded-md hover:bg-teal-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-funds-line" /></div>概算分配
-              </button>
-              <button onClick={() => setShowAmountChange(false)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">取消</button>
-            </div>
-          </div>
-        </div>
+      {showDemandPick && (
+        <DemandSelectModal onClose={() => setShowDemandPick(false)} onSelect={applyDemand} />
       )}
 
-      {/* Material Change Full Modal */}
-      {showMaterialChange && (
-        <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-10 pb-10 overflow-y-auto" onClick={() => setShowMaterialChange(false)}>
-          <div className="bg-white rounded-lg shadow-lg w-[800px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <h3 className="text-base font-semibold text-slate-800">甲供材异动新增</h3>
-              <div className="flex items-center gap-2">
-                <button className="px-3 py-1 text-xs text-white rounded cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>新增</button>
-                <button className="px-3 py-1 text-xs text-white rounded cursor-pointer whitespace-nowrap" style={{ background: '#f59e0b' }}>修改</button>
-                <button className="px-3 py-1 text-xs text-white rounded cursor-pointer whitespace-nowrap" style={{ background: '#ef4444' }}>删除</button>
-                <button onClick={() => setShowMaterialChange(false)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"><i className="ri-close-line text-lg" /></button>
-              </div>
-            </div>
-            <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">记录编号</span>
-                  <input type="text" value="（系统自动生成）" disabled className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">立项号</span>
-                  <div className="relative flex-1"><input type="text" value={formData.approvalNo} disabled className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" /><button className="absolute right-1 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 cursor-pointer"><i className="ri-close-circle-line text-xs" /></button></div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">合同编号</span>
-                  <div className="relative flex-1"><input type="text" value={formData.contractNo || '（保存后自动生成）'} disabled className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" /><button className="absolute right-1 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 cursor-pointer"><i className="ri-close-circle-line text-xs" /></button></div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20"><span className="text-red-500">*</span>异动类型</span>
-                  <select value={matFormData.changeType} onChange={e => setMatFormData(prev => ({ ...prev, changeType: e.target.value }))} className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                    {materialChangeTypes.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20">异动单位</span>
-                  <input type="text" value={matFormData.changeUnit} disabled className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-                  <span className="text-xs text-slate-400">ERP系统</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 whitespace-nowrap w-20"><span className="text-red-500">*</span>异动金额(元)</span>
-                  <input type="number" step="1" value={matFormData.changeAmount} onChange={e => setMatFormData(prev => ({ ...prev, changeAmount: Number(e.target.value) }))} className="flex-1 px-2 py-1.5 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                </div>
-              </div>
-              <div>
-                <span className="text-xs text-slate-600 mb-1 block"><span className="text-red-500">*</span>异动说明</span>
-                <textarea value={matFormData.changeDesc} onChange={e => setMatFormData(prev => ({ ...prev, changeDesc: e.target.value }))} rows={2} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-pink-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" maxLength={500} />
-              </div>
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">创建人员</span><input type="text" value="张明远" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">创建日期</span><input type="text" value={new Date().toISOString().slice(0, 19).replace('T', ' ')} disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">修改人员</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">修改日期</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">申请人员</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">申请日期</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">核准人员</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">核准日期</span><input type="text" value="-" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500 w-20">状态</span><input type="text" value="暂存" disabled className="flex-1 px-2 py-1 text-xs border border-slate-200 rounded-md bg-slate-100 text-slate-500" /></div>
-              </div>
-            </div>
-            <div className="flex items-center justify-center gap-3 px-5 py-3 border-t border-slate-200">
-              <button onClick={() => {
-                setShowMaterialChange(false);
-                showToast('已保存甲供材异动数据，可在甲供材异动列表查看');
-              }} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-send-plane-line" /></div>呈核
-              </button>
-              <button onClick={() => { showToast('保存成功，状态为暂存'); setShowMaterialChange(false); }} className="px-6 py-2 text-sm text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap">保存</button>
-              <button onClick={() => setShowMatBudget(true)} className="px-6 py-2 text-sm text-teal-700 border border-teal-200 rounded-md hover:bg-teal-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-                <div className="w-4 h-4 flex items-center justify-center"><i className="ri-funds-line" /></div>概算分配
-              </button>
-              <button onClick={() => setShowMaterialChange(false)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">取消</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AssessmentSelectModal
+        open={showAssessmentPick}
+        selected={(formData.assessmentAgreements || []) as ContractAssessmentAgreement[]}
+        onClose={() => setShowAssessmentPick(false)}
+        onConfirm={applyAssessmentAgreements}
+      />
 
-      {/* Budget View Placeholder */}
-      {showBudgetView && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowBudgetView(false)}>
-          <div className="bg-white rounded-lg shadow-lg w-[700px] max-w-[90vw] p-5" onClick={e => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-slate-800 mb-4">概算分配查看</h3>
-            <div className="text-sm text-slate-500">当前合同的概算分配情况（只读查看）</div>
-          </div>
-        </div>
-      )}
-
-      {/* Amount Change Budget Allocation Modal */}
-      {showAmtBudget && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={() => setShowAmtBudget(false)}>
-          <div className="bg-white rounded-lg shadow-lg w-[1000px] max-w-[95vw] max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 sticky top-0 bg-white z-10">
-              <h3 className="text-base font-semibold text-slate-800">概算分配 - 合同金额异动</h3>
-              <button onClick={() => setShowAmtBudget(false)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"><i className="ri-close-line text-lg" /></button>
-            </div>
-            <div className="px-5 py-4">
-              <div className="bg-red-50 border border-red-200 rounded-md px-3 py-2 text-xs text-red-600 mb-4">合同占用的概算必须从需求占用的概算里面挑选</div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50">
-                    <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                      <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[280px]">概算费用名称</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[130px]">概算金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[140px]">需求已占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[140px]">合同已占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[130px]">本次占用金额</th>
-                      <th className="px-3 py-2.5 text-center text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[120px]">是否结余</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[120px]">结余金额(元)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {amtFormData.budgetAllocations.map((item) => {
-                      const availableAmount = item.demandOccupied - item.contractOccupied;
-                      const isOverLimit = (item.currentOccupied || 0) > availableAmount;
-                      const balanceAmount = item.estimateAmount - item.demandOccupied - item.contractOccupied - (item.currentOccupied || 0);
-                      const isCategoryLevel1 = item.estimateName.startsWith('设备工器具购置费') || item.estimateName.startsWith('建筑工程费') || item.estimateName.startsWith('安装工程费') || item.estimateName.startsWith('工程建设其他费');
-                      const isCategoryLevel2 = item.estimateName.startsWith('  ') && !item.estimateName.startsWith('    ');
-                      const isCategoryLevel3 = item.estimateName.startsWith('    ');
-                      return (
-                        <tr key={item.id} className={`border-b border-slate-100 ${isCategoryLevel1 ? 'bg-slate-100 font-semibold' : isCategoryLevel2 ? 'bg-slate-50' : ''}`}>
-                          <td className={`px-3 py-2 text-slate-700 whitespace-nowrap text-xs ${isCategoryLevel3 ? 'pl-8' : ''}`}>{item.estimateName.trim()}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.estimateAmount)}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.demandOccupied)}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.contractOccupied)}</td>
-                          <td className="px-3 py-2 whitespace-nowrap text-xs">
-                            {!isCategoryLevel1 ? (
-                              <div>
-                                <input type="number" step="1" min="0" value={item.currentOccupied || ''} onChange={e => {
-                                  const val = Number(e.target.value);
-                                  setAmtFormData(prev => ({ ...prev, budgetAllocations: prev.budgetAllocations.map(b => b.id === item.id ? { ...b, currentOccupied: val, balanceAmount: b.estimateAmount - b.demandOccupied - b.contractOccupied - val, isBalance: val > 0 && val >= availableAmount ? '是' : b.isBalance } : b) }));
-                                }} className={`w-28 px-1 py-1 text-xs border rounded bg-white text-right font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 ${isOverLimit ? 'border-red-400 bg-red-50 text-red-600' : 'border-slate-300'}`} />
-                                {isOverLimit && <span className="text-xs text-red-500 ml-1">超出可用</span>}
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-xs text-center">
-                            {!isCategoryLevel1 ? (
-                              <select value={item.isBalance} onChange={e => setAmtFormData(prev => ({ ...prev, budgetAllocations: prev.budgetAllocations.map(b => b.id === item.id ? { ...b, isBalance: e.target.value } : b) }))} className="px-2 py-1 text-xs border border-slate-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                                <option value="否">否</option><option value="是">是</option>
-                              </select>
-                            ) : null}
-                          </td>
-                          <td className={`px-3 py-2 whitespace-nowrap text-xs text-right font-mono ${balanceAmount < 0 ? 'text-red-600' : 'text-slate-700'}`}>{!isCategoryLevel1 ? formatCurrency(balanceAmount) : null}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-slate-200 sticky bottom-0 bg-white">
-              <button onClick={() => { showToast('概算分配数据已保存'); setShowAmtBudget(false); }} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>确认</button>
-              <button onClick={() => setShowAmtBudget(false)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Material Change Budget Allocation Modal */}
-      {showMatBudget && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={() => setShowMatBudget(false)}>
-          <div className="bg-white rounded-lg shadow-lg w-[1000px] max-w-[95vw] max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 sticky top-0 bg-white z-10">
-              <h3 className="text-base font-semibold text-slate-800">概算分配 - 甲供材异动</h3>
-              <button onClick={() => setShowMatBudget(false)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"><i className="ri-close-line text-lg" /></button>
-            </div>
-            <div className="px-5 py-4">
-              <div className="bg-red-50 border border-red-200 rounded-md px-3 py-2 text-xs text-red-600 mb-4">合同占用的概算必须从需求占用的概算里面挑选</div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50">
-                    <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                      <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[280px]">概算费用名称</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[130px]">概算金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[140px]">需求已占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[140px]">合同已占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[130px]">本次占用金额</th>
-                      <th className="px-3 py-2.5 text-center text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[120px]">是否结余</th>
-                      <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-600 whitespace-nowrap min-w-[120px]">结余金额(元)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matFormData.budgetAllocations.map((item) => {
-                      const availableAmount = item.demandOccupied - item.contractOccupied;
-                      const isOverLimit = (item.currentOccupied || 0) > availableAmount;
-                      const balanceAmount = item.estimateAmount - item.demandOccupied - item.contractOccupied - (item.currentOccupied || 0);
-                      const isCategoryLevel1 = item.estimateName.startsWith('设备工器具购置费') || item.estimateName.startsWith('建筑工程费') || item.estimateName.startsWith('安装工程费') || item.estimateName.startsWith('工程建设其他费');
-                      const isCategoryLevel2 = item.estimateName.startsWith('  ') && !item.estimateName.startsWith('    ');
-                      const isCategoryLevel3 = item.estimateName.startsWith('    ');
-                      return (
-                        <tr key={item.id} className={`border-b border-slate-100 ${isCategoryLevel1 ? 'bg-slate-100 font-semibold' : isCategoryLevel2 ? 'bg-slate-50' : ''}`}>
-                          <td className={`px-3 py-2 text-slate-700 whitespace-nowrap text-xs ${isCategoryLevel3 ? 'pl-8' : ''}`}>{item.estimateName.trim()}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.estimateAmount)}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.demandOccupied)}</td>
-                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap text-xs text-right font-mono">{formatCurrency(item.contractOccupied)}</td>
-                          <td className="px-3 py-2 whitespace-nowrap text-xs">
-                            {!isCategoryLevel1 ? (
-                              <div>
-                                <input type="number" step="1" min="0" value={item.currentOccupied || ''} onChange={e => {
-                                  const val = Number(e.target.value);
-                                  setMatFormData(prev => ({ ...prev, budgetAllocations: prev.budgetAllocations.map(b => b.id === item.id ? { ...b, currentOccupied: val, balanceAmount: b.estimateAmount - b.demandOccupied - b.contractOccupied - val, isBalance: val > 0 && val >= availableAmount ? '是' : b.isBalance } : b) }));
-                                }} className={`w-28 px-1 py-1 text-xs border rounded bg-white text-right font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 ${isOverLimit ? 'border-red-400 bg-red-50 text-red-600' : 'border-slate-300'}`} />
-                                {isOverLimit && <span className="text-xs text-red-500 ml-1">超出可用</span>}
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-xs text-center">
-                            {!isCategoryLevel1 ? (
-                              <select value={item.isBalance} onChange={e => setMatFormData(prev => ({ ...prev, budgetAllocations: prev.budgetAllocations.map(b => b.id === item.id ? { ...b, isBalance: e.target.value } : b) }))} className="px-2 py-1 text-xs border border-slate-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                                <option value="否">否</option><option value="是">是</option>
-                              </select>
-                            ) : null}
-                          </td>
-                          <td className={`px-3 py-2 whitespace-nowrap text-xs text-right font-mono ${balanceAmount < 0 ? 'text-red-600' : 'text-slate-700'}`}>{!isCategoryLevel1 ? formatCurrency(balanceAmount) : null}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-slate-200 sticky bottom-0 bg-white">
-              <button onClick={() => { showToast('概算分配数据已保存'); setShowMatBudget(false); }} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>确认</button>
-              <button onClick={() => setShowMatBudget(false)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Toast */}
       {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-800 text-white text-sm rounded-lg shadow-lg">{toast}</div>
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-steel-800 text-white text-sm rounded-md shadow-lg">
+          {toast}
+        </div>
       )}
     </Layout>
   );

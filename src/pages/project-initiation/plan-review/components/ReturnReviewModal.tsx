@@ -6,9 +6,20 @@ interface Props {
   planName: string;
   onClose: () => void;
   onConfirm: (reason: string, restartNode: ReturnRestartNode) => void;
+  /** 自定义退回起始节点；默认立项会审节点 */
+  restartOptions?: { value: ReturnRestartNode; label: string }[];
+  /** 弹窗标题，默认「退回项目」 */
+  title?: string;
 }
 
-export default function ReturnReviewModal({ open, planName, onClose, onConfirm }: Props) {
+export default function ReturnReviewModal({
+  open,
+  planName,
+  onClose,
+  onConfirm,
+  restartOptions = INIT_RETURN_RESTART_NODE_OPTIONS,
+  title = '退回项目',
+}: Props) {
   const [reason, setReason] = useState('');
   const [restartNode, setRestartNode] = useState<ReturnRestartNode>('re_joint');
   const [error, setError] = useState('');
@@ -16,10 +27,13 @@ export default function ReturnReviewModal({ open, planName, onClose, onConfirm }
   useEffect(() => {
     if (open) {
       setReason('');
-      setRestartNode('re_joint');
+      const defaultNode = restartOptions.some((o) => o.value === 're_joint')
+        ? 're_joint'
+        : restartOptions[0]?.value || 're_joint';
+      setRestartNode(defaultNode);
       setError('');
     }
-  }, [open]);
+  }, [open, restartOptions]);
 
   if (!open) return null;
 
@@ -40,7 +54,7 @@ export default function ReturnReviewModal({ open, planName, onClose, onConfirm }
             <i className="ri-arrow-go-back-line text-orange-500 text-lg" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-steel-800">退回项目</h3>
+            <h3 className="text-sm font-semibold text-steel-800">{title}</h3>
             <p className="text-xs text-steel-400 mt-0.5 line-clamp-1" title={planName}>{planName}</p>
           </div>
           <button
@@ -88,7 +102,7 @@ export default function ReturnReviewModal({ open, planName, onClose, onConfirm }
               重新提交后起始审批节点 <span className="text-red-500">*</span>
             </label>
             <div className="space-y-2">
-              {INIT_RETURN_RESTART_NODE_OPTIONS.map((opt) => (
+              {restartOptions.map((opt) => (
                 <label
                   key={opt.value}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${

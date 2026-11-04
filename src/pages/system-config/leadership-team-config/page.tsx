@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Layout from '@/components/feature/Layout';
 import { FormField, formInputCls, formRow2Cls } from '@/components/feature/FormLayout';
 import { employees } from '@/mocks/projectPrepareMocks';
 import {
+  applyLeadershipImport,
   deleteLeadershipGroup,
   deleteLeadershipMember,
+  exportLeadershipImportTemplate,
   getLeadershipGroups,
   leadershipRoleStyle,
+  parseLeadershipImportText,
   saveLeadershipGroup,
   saveLeadershipMember,
   type LeadershipGroupConfig,
@@ -52,10 +55,37 @@ export default function LeadershipTeamConfigPage() {
   const [toast, setToast] = useState('');
   const [groupModal, setGroupModal] = useState<LeadershipGroupConfig | null>(null);
   const [memberModal, setMemberModal] = useState<{ groupId: string; member: LeadershipMemberSlot } | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2500);
+    setTimeout(() => setToast(''), 2800);
+  };
+
+  const handleDownloadTemplate = () => {
+    exportLeadershipImportTemplate();
+    showToast('已下载领导小组配置导入模板');
+  };
+
+  const handleImportFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const { rows, error } = parseLeadershipImportText(text);
+      if (error) {
+        showToast(error);
+        return;
+      }
+      const result = applyLeadershipImport(rows);
+      if (result.error) {
+        showToast(result.error);
+        return;
+      }
+      setGroups(result.groups);
+      showToast(`导入成功：处理 ${result.groupCount} 个小组、${result.memberCount} 名成员`);
+    };
+    reader.onerror = () => showToast('文件读取失败，请重试');
+    reader.readAsText(file, 'utf-8');
   };
 
   const filtered = useMemo(() => {
@@ -94,17 +124,46 @@ export default function LeadershipTeamConfigPage() {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-lg font-semibold text-steel-900">领导小组配置</h1>
-            <p className="text-xs text-steel-400 mt-0.5">以组织架构形式维护项目领导小组：小组、职责与组员</p>
+            <p className="text-xs text-steel-400 mt-0.5">以组织架构形式维护项目领导小组：小组、职责与组员；支持模板下载与批量导入</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setGroupModal(emptyGroup(groups.length + 1))}
-            className="px-3 py-1.5 text-xs text-white rounded-md cursor-pointer whitespace-nowrap"
-            style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}
-          >
-            <i className="ri-add-line mr-1" />
-            新增小组
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="px-3 py-1.5 text-xs text-steel-600 border border-steel-200 rounded-md bg-slate-50 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+            >
+              <i className="ri-download-2-line mr-1" />
+              模板下载
+            </button>
+            <button
+              type="button"
+              onClick={() => importRef.current?.click()}
+              className="px-3 py-1.5 text-xs text-teal-700 border border-teal-200 rounded-md bg-teal-50 hover:bg-teal-100 cursor-pointer whitespace-nowrap"
+            >
+              <i className="ri-upload-2-line mr-1" />
+              导入
+            </button>
+            <button
+              type="button"
+              onClick={() => setGroupModal(emptyGroup(groups.length + 1))}
+              className="px-3 py-1.5 text-xs text-white rounded-md cursor-pointer whitespace-nowrap"
+              style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}
+            >
+              <i className="ri-add-line mr-1" />
+              新增小组
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".csv,.xls,.xlsx,.txt"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleImportFile(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
         </div>
 
         <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">

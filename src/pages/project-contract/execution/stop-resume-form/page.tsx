@@ -1,8 +1,33 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { getContractById, getStopResumeById } from '@/mocks/contractExecutionMocks';
-import ApprovalFlowConfigModal from '../components/ApprovalFlowConfigModal';
+import {
+  FormField,
+  FormSection,
+  formInputCls,
+  formRow2Cls,
+} from '@/components/feature/FormLayout';
+import AttachmentUploadSection, {
+  type AttachmentUploadMap,
+} from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import { getStopResumeApplyAttachmentConfigs } from '@/mocks/archiveConfigMocks';
+import {
+  getContractById,
+  getStopResumeById,
+  getStopResumeApplies,
+} from '@/mocks/contractExecutionMocks';
+
+const sections = [
+  { key: 'basic', label: '基础信息' },
+  { key: 'attach', label: '附件上传' },
+];
+
+function resolveApply(id: string | null, contractId: string) {
+  if (!id) return null;
+  const direct = getStopResumeById(id);
+  if (direct) return direct;
+  return getStopResumeApplies(contractId).find((a) => a.id === id) || null;
+}
 
 export default function StopResumeFormPage() {
   const navigate = useNavigate();
@@ -11,191 +36,284 @@ export default function StopResumeFormPage() {
   const id = urlParams.get('id');
 
   const contract = getContractById(contractId);
-  const existingApply = id ? getStopResumeById(id) : null;
+  const existingApply = resolveApply(id, contractId);
   const isEdit = !!existingApply;
 
+  const attachConfigs = useMemo(() => getStopResumeApplyAttachmentConfigs(), []);
+  const attachRef = useRef<HTMLDivElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [activeSection, setActiveSection] = useState('basic');
+
   const [formData, setFormData] = useState({
-    changeNo: existingApply?.changeNo || '',
+    applyNo: existingApply?.applyNo || '',
     type: existingApply?.type || '合同停工',
     status: existingApply?.status || '暂存',
-    stopType: existingApply?.stopType || 'A甲方原因',
-    stopDate: existingApply?.stopDate || '',
-    resumeDate: existingApply?.resumeDate || '',
-    date: existingApply?.date || '',
-    fileCount: existingApply?.fileCount || 0,
+    applicant: existingApply?.applicant || '当前用户',
+    createDate: existingApply?.createDate || new Date().toISOString().slice(0, 10),
+    createTime: existingApply?.createTime || new Date().toTimeString().slice(0, 8),
     reason: existingApply?.reason || '',
     description: existingApply?.description || '',
-    exemptAssessment: existingApply?.exemptAssessment || '否',
-    creator: existingApply?.creator || '当前用户',
-    modifier: existingApply?.modifier || isEdit ? '当前用户' : '',
-    createDate: existingApply?.createDate || new Date().toISOString().slice(0, 10),
-    modifyDate: existingApply?.modifyDate || '',
-    createTime: existingApply?.createTime || new Date().toTimeString().slice(0, 8),
-    modifyTime: existingApply?.modifyTime || '',
   });
+
+  const [uploads, setUploads] = useState<AttachmentUploadMap>(() => {
+    const map: AttachmentUploadMap = {};
+    attachConfigs.forEach((cfg, idx) => {
+      const names = existingApply?.attachments?.[cfg.id] || [];
+      map[cfg.id] = names.map((name, i) => ({
+        id: `${cfg.id}-${i}`,
+        name,
+        size: 160000 + idx * 10000 + i * 5000,
+      }));
+    });
+    return map;
+  });
+
+  const [attachErrors, setAttachErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState('');
-  const [showFlowConfig, setShowFlowConfig] = useState(false);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2000); };
-
-  const handleSave = () => {
-    if (!formData.type) { showToast('请选择异动类型'); return; }
-    if (formData.type === '合同停工' && !formData.stopDate) { showToast('请选择合同停工日期'); return; }
-    if (formData.type === '合同复工' && !formData.resumeDate) { showToast('请选择合同复工日期'); return; }
-    if (!formData.reason.trim()) { showToast('请输入异动原因'); return; }
-    if (!formData.description.trim()) { showToast('请输入异动说明'); return; }
-    showToast(isEdit ? '修改保存成功' : '暂存成功');
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2000);
   };
 
-  const handleFlowSubmit = () => {
-    setShowFlowConfig(false);
-    showToast('审批流程已提交，状态变更为审批中');
+  const scrollToSection = (key: string) => {
+    setActiveSection(key);
+    const el = sectionRefs.current[key];
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.getAttribute('data-section') || '');
+          }
+        });
+      },
+      { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+    );
+    sections.forEach((s) => {
+      const el = sectionRefs.current[s.key];
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const validateAttachments = () => {
+    const errors: Record<string, string> = {};
+    attachConfigs.forEach((cfg) => {
+      if (cfg.required && !(uploads[cfg.id] || []).length) {
+        errors[`attach_${cfg.id}`] = `请上传「${cfg.docName}」`;
+      }
+    });
+    setAttachErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSave = (submit: boolean) => {
+    if (!formData.type) {
+      showToast('请选择申请类型');
+      return;
+    }
+    if (!formData.reason.trim()) {
+      showToast('请输入申请原因');
+      return;
+    }
+    if (!formData.description.trim()) {
+      showToast('请输入说明');
+      return;
+    }
+    if (submit && !validateAttachments()) {
+      showToast('请完善必填附件');
+      scrollToSection('attach');
+      return;
+    }
+    showToast(submit ? '已提交审核' : isEdit ? '修改保存成功' : '暂存成功');
+  };
+
+  const backPath = `/project-contract/execution/list?contractId=${contractId}`;
+  const inputCls = formInputCls();
+  const readOnlyCls = formInputCls(undefined, { readonly: true });
+  const applyTimeDisplay = `${formData.createDate} ${formData.createTime.slice(0, 5)}`;
 
   return (
     <Layout>
-      <div className="bg-white rounded-lg border border-slate-200 p-5">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-lg font-semibold text-slate-800">{isEdit ? '修改停复工申请' : '新增停复工申请'}</h1>
-          <button onClick={() => navigate(`/project-contract/execution/list?contractId=${contractId}`)} className="px-3 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-arrow-left-line" /></div>返回
-          </button>
-        </div>
-
-        {/* Warning */}
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-xs text-red-600 leading-relaxed">
-            <div className="w-3 h-3 flex items-center justify-center inline-flex mr-1"><i className="ri-error-warning-line" /></div>
-            制造部要求:合同开工必须走呈核流程, 营缮类及零固类最后核准人是【009014】张涛科长, 自动化类为制造部【009585】宋宁岐科长, 其余为【009299】施海峰科长
-          </p>
-        </div>
-
-        {/* Basic Info */}
-        <div className="mb-8">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1 h-4 rounded-full bg-emerald-500" />
-            <span className="text-sm font-semibold text-slate-800">基础信息</span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-            {/* Left */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">异动编号</span>
-                <input type="text" value={formData.changeNo || '新增时为空'} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">立项号</span>
-                <input type="text" value={contract?.approvalNo || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">合同编号</span>
-                <input type="text" value={contract?.contractNo || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">合同名称</span>
-                <input type="text" value={contract?.contractName || ''} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24"><span className="text-red-500">*</span>异动类型</span>
-                <select value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                  <option value="合同停工">合同停工</option>
-                  <option value="合同复工">合同复工</option>
-                </select>
-              </div>
-              {formData.type === '合同停工' && (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-24"><span className="text-red-500">*</span>合同停工类型</span>
-                  <select value={formData.stopType} onChange={(e) => setFormData({ ...formData, stopType: e.target.value })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                    <option value="A甲方原因">A甲方原因</option>
-                    <option value="B乙方原因">B乙方原因</option>
-                    <option value="C不可抗力">C不可抗力</option>
-                  </select>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">异动状态</span>
-                <input type="text" value={formData.status} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              {formData.type === '合同停工' ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-24"><span className="text-red-500">*</span>合同停工日期</span>
-                  <input type="date" value={formData.stopDate} onChange={(e) => setFormData({ ...formData, stopDate: e.target.value })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap w-24"><span className="text-red-500">*</span>合同复工日期</span>
-                  <input type="date" value={formData.resumeDate} onChange={(e) => setFormData({ ...formData, resumeDate: e.target.value })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-                </div>
-              )}
-            </div>
-            {/* Right */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">文件数量</span>
-                <input type="number" value={formData.fileCount} onChange={(e) => setFormData({ ...formData, fileCount: Number(e.target.value) })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" min={0} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">是否免除考核</span>
-                <select value={formData.exemptAssessment} onChange={(e) => setFormData({ ...formData, exemptAssessment: e.target.value })} className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                  <option value="是">是</option>
-                  <option value="否">否</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">创建人</span>
-                <input type="text" value={formData.creator} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">修改人</span>
-                <input type="text" value={formData.modifier} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">创建日期</span>
-                <input type="text" value={formData.createDate} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">修改日期</span>
-                <input type="text" value={formData.modifyDate || '--'} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">创建时间</span>
-                <input type="text" value={formData.createTime} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap w-24">修改时间</span>
-                <input type="text" value={formData.modifyTime || '--'} disabled className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-slate-100 text-slate-500" />
-              </div>
-            </div>
-            {/* Full width */}
-            <div className="col-span-2 flex items-start gap-2">
-              <span className="text-sm text-slate-600 whitespace-nowrap w-24 mt-1"><span className="text-red-500">*</span>异动原因</span>
-              <textarea value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="请输入异动原因" maxLength={500} />
-            </div>
-            <div className="col-span-2 flex items-start gap-2">
-              <span className="text-sm text-slate-600 whitespace-nowrap w-24 mt-1"><span className="text-red-500">*</span>异动说明</span>
-              <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={3} className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" placeholder="请输入异动说明" maxLength={500} />
-            </div>
+      <div className="flex gap-5 pb-8">
+        <div className="w-44 flex-shrink-0">
+          <div className="sticky top-20 bg-white rounded-lg border border-steel-200 p-3">
+            <div className="text-xs font-semibold text-steel-500 mb-2 tracking-wider">页面导航</div>
+            <nav className="space-y-1">
+              {sections.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => scrollToSection(s.key)}
+                  className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors cursor-pointer ${
+                    activeSection === s.key
+                      ? 'bg-emerald-50 text-emerald-700 font-medium'
+                      : 'text-steel-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </nav>
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center justify-center gap-3 pt-4 border-t border-slate-200">
-          <button onClick={handleSave} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-save-line" /></div>保存
-          </button>
-          <button onClick={() => setShowFlowConfig(true)} className="px-6 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-send-plane-line" /></div>呈核
-          </button>
-          <button onClick={() => navigate(`/project-contract/execution/list?contractId=${contractId}`)} className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-close-line" /></div>取消
-          </button>
+        <div className="flex-1 min-w-0 bg-white rounded-lg border border-steel-200 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-steel-100">
+            <h1 className="text-base font-semibold text-steel-900">
+              {isEdit ? '修改停复工申请' : '新增停复工申请'}
+            </h1>
+            <button
+              type="button"
+              onClick={() => navigate(backPath)}
+              className="px-3 py-1.5 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <i className="ri-arrow-left-line" />
+              返回列表
+            </button>
+          </div>
+
+          <div className="p-5 space-y-5">
+            <div
+              ref={(el) => {
+                sectionRefs.current.basic = el;
+              }}
+              data-section="basic"
+            >
+              <FormSection title="基础信息" icon="ri-file-edit-line">
+                <div className={formRow2Cls}>
+                  <FormField label="申请单号">
+                    <input
+                      type="text"
+                      value={formData.applyNo || '保存后自动生成'}
+                      disabled
+                      className={readOnlyCls}
+                    />
+                  </FormField>
+                  <FormField label="立项号">
+                    <input
+                      type="text"
+                      value={contract?.approvalNo || existingApply?.approvalNo || ''}
+                      disabled
+                      className={readOnlyCls}
+                    />
+                  </FormField>
+                  <FormField label="合同编号">
+                    <input
+                      type="text"
+                      value={contract?.contractNo || existingApply?.contractNo || ''}
+                      disabled
+                      className={readOnlyCls}
+                    />
+                  </FormField>
+                  <FormField label="合同名称" fullWidth>
+                    <input
+                      type="text"
+                      value={contract?.contractName || existingApply?.contractName || ''}
+                      disabled
+                      className={readOnlyCls}
+                    />
+                  </FormField>
+                  <FormField label="申请类型" required>
+                    <select
+                      value={formData.type}
+                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="合同停工">合同停工</option>
+                      <option value="合同复工">合同复工</option>
+                    </select>
+                  </FormField>
+                  <FormField label="申请人">
+                    <input type="text" value={formData.applicant} disabled className={readOnlyCls} />
+                  </FormField>
+                  <FormField label="申请时间">
+                    <input type="text" value={applyTimeDisplay} disabled className={readOnlyCls} />
+                  </FormField>
+                  <FormField label="审核状态">
+                    <input type="text" value={formData.status} disabled className={readOnlyCls} />
+                  </FormField>
+                  <FormField label="申请原因" required topAlign fullWidth>
+                    <textarea
+                      value={formData.reason}
+                      onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                      rows={3}
+                      className={inputCls}
+                      placeholder="请输入申请原因"
+                      maxLength={500}
+                    />
+                  </FormField>
+                  <FormField label="说明" required topAlign fullWidth>
+                    <textarea
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      rows={3}
+                      className={inputCls}
+                      placeholder="请输入说明"
+                      maxLength={500}
+                    />
+                  </FormField>
+                </div>
+              </FormSection>
+            </div>
+
+            <div
+              ref={(el) => {
+                sectionRefs.current.attach = el;
+              }}
+              data-section="attach"
+            >
+              <AttachmentUploadSection
+                majorType="施工"
+                uploads={uploads}
+                onChange={setUploads}
+                errors={attachErrors}
+                sectionRef={(el) => {
+                  attachRef.current = el;
+                }}
+                configs={attachConfigs}
+                sourceLabel="依据项目档案配置 · 合同执行管理 · 停复工申请"
+              />
+            </div>
+
+            <div className="flex items-center justify-center gap-3 pt-2 border-t border-steel-100">
+              <button
+                type="button"
+                onClick={() => handleSave(false)}
+                className="px-6 py-2 text-sm text-white rounded-md cursor-pointer inline-flex items-center gap-1 whitespace-nowrap bg-emerald-600 hover:bg-emerald-700"
+              >
+                <i className="ri-save-line" />
+                保存
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave(true)}
+                className="px-6 py-2 text-sm text-white rounded-md cursor-pointer inline-flex items-center gap-1 whitespace-nowrap bg-blue-600 hover:bg-blue-700"
+              >
+                <i className="ri-send-plane-line" />
+                提交审核
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(backPath)}
+                className="px-6 py-2 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <i className="ri-close-line" />
+                取消
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      {toast && <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-800 text-white text-sm rounded-lg shadow-lg">{toast}</div>}
-
-      {showFlowConfig && (
-        <ApprovalFlowConfigModal onClose={() => setShowFlowConfig(false)} onConfirm={handleFlowSubmit} defaultTitle={`停复工审批-${contract?.contractNo || ''}`} />
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-800 text-white text-sm rounded-lg shadow-lg">
+          {toast}
+        </div>
       )}
     </Layout>
   );

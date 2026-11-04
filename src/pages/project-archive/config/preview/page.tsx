@@ -8,7 +8,7 @@ import {
   resolveAttachmentSchema,
 } from '@/mocks/archiveConfigMocks';
 
-const BIZ = ARCHIVE_BIZ_CODES.ACCEPTANCE_RECORD_CREATE;
+const BIZ = ARCHIVE_BIZ_CODES.START_ORDER_APPROVE;
 
 const contextPresets = [
   {
@@ -22,23 +22,25 @@ const contextPresets = [
     },
   },
   {
-    key: 'epc',
-    label: '总承包 + 技改（命中条件规则）',
+    key: 'large',
+    label: '大额总承包（命中加强材料规则）',
     context: {
       contractType: '总承包合同',
       projectType: '技改项目',
       contractAmount: 1200,
       projectMajorType: '技改',
+      hasSafetyProtocol: true,
     },
   },
   {
-    key: 'equip',
-    label: '设备采购 + 基建（命中条件规则）',
+    key: 'no-safety',
+    label: '未签安全协议（命中补签规则）',
     context: {
-      contractType: '设备采购合同',
+      contractType: '施工分包合同',
       projectType: '基建项目',
-      contractAmount: 300,
+      contractAmount: 200,
       projectMajorType: '新建',
+      hasSafetyProtocol: false,
     },
   },
 ];
@@ -112,7 +114,7 @@ export default function ConfigPreviewPage() {
 
         <div className="p-6 max-w-3xl">
           <h2 className="text-base font-semibold text-slate-800 mb-1">附件上传</h2>
-          <p className="text-xs text-slate-400 mb-6">依据项目档案配置 · 新增验收记录 · 解析结果预览</p>
+          <p className="text-xs text-slate-400 mb-6">依据项目档案配置 · 开工令审批 · 解析结果预览</p>
 
           <div className="space-y-5">
             {enabledConfigs.length === 0 && (

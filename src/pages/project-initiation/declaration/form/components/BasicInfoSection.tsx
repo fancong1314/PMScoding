@@ -64,6 +64,8 @@ export default function BasicInfoSection({ data, errors, onChange, onPatch, sect
       endDate: plan.endDate || data.endDate,
       hasJobChange: plan.hasJobChange || data.hasJobChange,
       jobChangeCount: plan.jobChangeCount ?? data.jobChangeCount,
+      hasHeadquarters: plan.hasHeadquarters || data.hasHeadquarters,
+      needApprovalPermit: plan.needApprovalPermit || data.needApprovalPermit,
     });
     setShowPlanModal(false);
   };
@@ -107,6 +109,19 @@ export default function BasicInfoSection({ data, errors, onChange, onPatch, sect
             value={data.needApprovalPermit || ''}
             onChange={(e) => patch({ needApprovalPermit: e.target.value as '是' | '否' })}
             className={formInputCls(errors.needApprovalPermit) + ' cursor-pointer'}
+          >
+            <option value="">请选择</option>
+            <option value="是">是</option>
+            <option value="否">否</option>
+          </select>
+        </FormField>
+      </div>
+      <div className={formRow2Cls}>
+        <FormField label="是否成立指挥部" required error={errors.hasHeadquarters}>
+          <select
+            value={data.hasHeadquarters || ''}
+            onChange={(e) => patch({ hasHeadquarters: e.target.value as '是' | '否' })}
+            className={formInputCls(errors.hasHeadquarters) + ' cursor-pointer'}
           >
             <option value="">请选择</option>
             <option value="是">是</option>
@@ -181,7 +196,7 @@ export default function BasicInfoSection({ data, errors, onChange, onPatch, sect
             className={formInputCls()}
           />
         </FormField>
-        <FormField label="立项总概算(万元)">
+        <FormField label="立项申报金额（万元）">
           <div className="relative">
             <input
               type="number"

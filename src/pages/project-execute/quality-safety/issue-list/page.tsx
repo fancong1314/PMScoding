@@ -1,7 +1,13 @@
 ﻿import { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { allIssues, issueStatuses, type Issue } from '@/mocks/qualitySafetyMocks';
+import {
+  allIssues,
+  assessmentPaymentStatusStyle,
+  issueStatuses,
+  qualityIssueTypes,
+  type Issue,
+} from '@/mocks/qualitySafetyMocks';
 import IssueModal from '../components/IssueModal';
 import ReviewModal from '../components/ReviewModal';
 import ApprovalDetailModal from '../components/ApprovalDetailModal';
@@ -13,7 +19,7 @@ export default function IssueListPage() {
   const contractName = searchParams.get('contractName') || '';
   const contractNo = searchParams.get('contractNo') || '';
 
-  const [activeTab, setActiveTab] = useState<'quality' | 'safety'>('quality');
+  const issueCategory = 'quality' as const;
   const [filterIssueNo, setFilterIssueNo] = useState('');
   const [filterIssueType, setFilterIssueType] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -49,13 +55,13 @@ export default function IssueListPage() {
   const filtered = useMemo(() => {
     return allIssues.filter((r) => {
       if (r.contractId !== contractId) return false;
-      if (r.issueCategory !== activeTab) return false;
+      if (r.issueCategory !== issueCategory) return false;
       if (filterIssueNo && !r.issueNo.includes(filterIssueNo)) return false;
       if (filterIssueType && !r.issueType.includes(filterIssueType)) return false;
       if (filterStatus && r.status !== filterStatus) return false;
       return true;
     }).sort((a, b) => b.createTime.localeCompare(a.createTime));
-  }, [activeTab, contractId, filterIssueNo, filterIssueType, filterStatus]);
+  }, [contractId, filterIssueNo, filterIssueType, filterStatus]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -151,34 +157,10 @@ export default function IssueListPage() {
     <Layout>
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">质量安全问题管理</h1>
+          <h1 className="text-lg font-semibold text-steel-900">质量问题管理</h1>
           <p className="text-xs text-steel-400 mt-0.5">
             合同：{contractName}（{contractNo}）
           </p>
-        </div>
-
-        {/* Tab切换 */}
-        <div className="bg-white rounded-lg border border-steel-200 px-1 py-1 inline-flex">
-          <button
-            onClick={() => { setActiveTab('quality'); setCurrentPage(1); }}
-            className={`px-5 py-2 text-sm rounded-full transition-colors cursor-pointer whitespace-nowrap ${activeTab === 'quality' ? 'text-white font-medium' : 'text-steel-500 hover:text-steel-700'}`}
-            style={activeTab === 'quality' ? { background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' } : undefined}
-          >
-            <div className="flex items-center gap-1.5">
-              <i className="ri-hammer-line" />
-              质量问题
-            </div>
-          </button>
-          <button
-            onClick={() => { setActiveTab('safety'); setCurrentPage(1); }}
-            className={`px-5 py-2 text-sm rounded-full transition-colors cursor-pointer whitespace-nowrap ${activeTab === 'safety' ? 'text-white font-medium' : 'text-steel-500 hover:text-steel-700'}`}
-            style={activeTab === 'safety' ? { background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' } : undefined}
-          >
-            <div className="flex items-center gap-1.5">
-              <i className="ri-shield-star-line" />
-              安全问题
-            </div>
-          </button>
         </div>
 
         {/* 查询区 */}
@@ -190,7 +172,10 @@ export default function IssueListPage() {
             </div>
             <div className="flex items-center gap-2">
               <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right flex-shrink-0">问题类型</label>
-              <input value={filterIssueType} onChange={(e) => setFilterIssueType(e.target.value)} placeholder="请输入问题类型" className={inputCls} />
+              <select value={filterIssueType} onChange={(e) => setFilterIssueType(e.target.value)} className={inputCls + ' cursor-pointer'}>
+                <option value="">全部</option>
+                {qualityIssueTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
             </div>
             <div className="flex items-center gap-2">
               <label className="text-xs text-steel-500 whitespace-nowrap w-20 text-right flex-shrink-0">状态</label>
@@ -217,7 +202,7 @@ export default function IssueListPage() {
           <div className="flex items-center gap-2">
             <button onClick={handleCreate} className="flex items-center gap-1.5 px-4 py-2 text-xs text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}>
               <div className="w-3.5 h-3.5 flex items-center justify-center"><i className="ri-add-line" /></div>
-              新增{activeTab === 'quality' ? '质量' : '安全'}问题
+              新增质量问题
             </button>
             <button onClick={handleExport} className="flex items-center gap-1.5 px-4 py-2 text-xs text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap">
               <div className="w-3.5 h-3.5 flex items-center justify-center"><i className="ri-download-2-line" /></div>
@@ -232,18 +217,21 @@ export default function IssueListPage() {
         {/* 数据列表 */}
         <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left" style={{ minWidth: '1200px' }}>
+            <table className="w-full text-left" style={{ minWidth: '1640px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e8edf3' }}>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap w-14">序号</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">问题编号</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">问题类型</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">发起人</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">发起单位</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">发起时间</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">检查人</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">检查时间</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">问题等级</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">是否考核</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">考核金额</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">考核款缴纳状态</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '160px' }}>考核原因</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">整改期限</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '200px' }}>问题描述</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '180px' }}>问题描述</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap">状态</th>
                   <th className="px-4 py-3 text-xs font-semibold text-steel-500 whitespace-nowrap sticky right-0 bg-slate-50 text-center" style={{ minWidth: '340px', borderLeft: '1px solid #e8edf3' }}>操作</th>
                 </tr>
@@ -251,10 +239,10 @@ export default function IssueListPage() {
               <tbody>
                 {paginated.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="px-4 py-16 text-center">
+                    <td colSpan={14} className="px-4 py-16 text-center">
                       <div className="flex flex-col items-center gap-2">
                         <div className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-100"><i className="ri-file-list-3-line text-2xl text-steel-300" /></div>
-                        <p className="text-sm text-steel-400">暂无{activeTab === 'quality' ? '质量' : '安全'}问题数据</p>
+                        <p className="text-sm text-steel-400">暂无质量问题数据</p>
                       </div>
                     </td>
                   </tr>
@@ -264,13 +252,30 @@ export default function IssueListPage() {
                       <td className="px-4 py-3 text-sm text-steel-500">{(currentPage - 1) * pageSize + idx + 1}</td>
                       <td className="px-4 py-3 text-sm font-mono text-primary-600 whitespace-nowrap">{issue.issueNo}</td>
                       <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.issueType}</td>
-                      <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.initiator}</td>
-                      <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.initiatorUnit}</td>
-                      <td className="px-4 py-3 text-sm text-steel-500 whitespace-nowrap">{issue.createTime}</td>
+                      <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.checker || issue.initiator}</td>
+                      <td className="px-4 py-3 text-sm text-steel-500 whitespace-nowrap">{(issue.checkTime || '').replace('T', ' ') || '—'}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${issue.issueLevel === '重大' ? 'bg-red-50 text-red-700 border border-red-200' : issue.issueLevel === '较大' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
                           {issue.issueLevel}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.needAssessment ? '是' : '否'}</td>
+                      <td className="px-4 py-3 text-sm text-steel-600 whitespace-nowrap">{issue.needAssessment ? `${issue.assessmentAmount.toLocaleString()} 元` : '—'}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {issue.needAssessment && issue.assessmentPaymentStatus ? (
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
+                              assessmentPaymentStatusStyle[issue.assessmentPaymentStatus]
+                            }`}
+                          >
+                            {issue.assessmentPaymentStatus}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-steel-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-steel-600 max-w-[200px]">
+                        <span className="line-clamp-2">{issue.needAssessment ? issue.assessmentReason || '—' : '—'}</span>
                       </td>
                       <td className="px-4 py-3 text-sm text-steel-500 whitespace-nowrap">{issue.deadline}</td>
                       <td className="px-4 py-3 text-sm text-steel-700 max-w-xs"><span className="line-clamp-2">{issue.description}</span></td>
@@ -343,11 +348,11 @@ export default function IssueListPage() {
         issue={activeIssue}
         contractName={contractName}
         contractNo={contractNo}
-        issueCategory={activeTab}
+        issueCategory={issueCategory}
         onClose={() => { setIssueModalOpen(false); setActiveIssue(null); }}
-        onSubmit={(data) => {
+        onSubmit={() => {
           if (issueModalMode === 'create') {
-            showToast(`${activeTab === 'quality' ? '质量' : '安全'}问题新增成功`);
+            showToast('质量问题新增成功');
           } else {
             showToast('问题修改成功');
           }

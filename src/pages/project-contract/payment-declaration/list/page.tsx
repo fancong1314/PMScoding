@@ -43,7 +43,7 @@ export default function PaymentDeclarationListPage() {
     <Layout>
       <div className="bg-white rounded-lg border border-slate-200 p-5">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-lg font-semibold text-slate-800">工程款申报 - 合同列表</h1>
+          <h1 className="text-lg font-semibold text-slate-800">合同付款管理 - 合同列表</h1>
         </div>
 
         {/* Search Area */}

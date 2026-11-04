@@ -1,14 +1,147 @@
-﻿export interface ContractDocument {
+﻿/** 合同费用概算行（图1） */
+export interface ContractFeeLine {
+  feeType: string;
+  /** 项目实际金额 */
+  projectActualAmount: number;
+  occupiedAmount: number;
+  availableAmount: number;
+  /** 当前需求占用金额 */
+  currentDemandOccupied: number;
+  contractAmount: number;
+  taxRates: string[];
+  amountExclTax: number;
+}
+
+/** 签约方信息（图1） */
+export interface ContractParty {
+  companyName: string;
+  /** 税号 */
+  taxNo: string;
+  bankName: string;
+  bankAccount: string;
+  address: string;
+  legalRep: string;
+  phone: string;
+  /** 邮箱 */
+  email: string;
+  /** 合同联系人 */
+  contact: string;
+  /** 联系人手机号 */
+  contactPhone: string;
+}
+
+/** 付款条件固定项（不可增删，内容非必填） */
+export interface PaymentConditionItem {
+  id: string;
+  /** 固定名称：预付款 / 进度款 / … */
+  title: string;
+  /** 条件内容，1000字内，非必填 */
+  content: string;
+}
+
+/** 合同考核约定（来自考核事项管理的制度快照） */
+export interface ContractAssessmentAgreementRef {
+  id: string;
+  code: string;
+  shortName: string;
+  assessmentType: '进度' | '质量' | '安全' | '管理' | '其他';
+  amountYuan: number;
+  department: string;
+  detail: string;
+}
+
+/** 合同付款条件固定清单（顺序固定） */
+export const FIXED_PAYMENT_CONDITION_DEFS = [
+  { id: 'pc-prepay', title: '预付款', match: ['预付'] },
+  { id: 'pc-progress', title: '进度款', match: ['进度'] },
+  { id: 'pc-completion', title: '完工款', match: ['完工'] },
+  { id: 'pc-debug', title: '调试款', match: ['调试'] },
+  { id: 'pc-acceptance', title: '验收款', match: ['验收'] },
+  { id: 'pc-settlement', title: '结算款', match: ['结算'] },
+  { id: 'pc-warranty', title: '质保金', match: ['质保'] },
+  { id: 'pc-performance', title: '履约保证金', match: ['履约', '保证金'] },
+] as const;
+
+/** 合同涉及阶段可选项 */
+export const CONTRACT_INVOLVED_STAGES = ['单体调试', '冷态大联调', '热试'] as const;
+
+export function createDefaultPaymentConditions(opts?: {
+  prepay?: string;
+  progress?: string;
+  warranty?: string;
+  completion?: string;
+  debug?: string;
+  acceptance?: string;
+  settlement?: string;
+  performance?: string;
+}): PaymentConditionItem[] {
+  const byId: Record<string, string | undefined> = {
+    'pc-prepay': opts?.prepay,
+    'pc-progress': opts?.progress,
+    'pc-completion': opts?.completion,
+    'pc-debug': opts?.debug,
+    'pc-acceptance': opts?.acceptance,
+    'pc-settlement': opts?.settlement,
+    'pc-warranty': opts?.warranty,
+    'pc-performance': opts?.performance,
+  };
+  return FIXED_PAYMENT_CONDITION_DEFS.map((d) => ({
+    id: d.id,
+    title: d.title,
+    content: byId[d.id] ?? '',
+  }));
+}
+
+/** 将已有付款条件对齐到固定八项（编辑/详情/种子数据兼容） */
+export function normalizePaymentConditions(
+  existing?: PaymentConditionItem[] | null,
+  legacy?: { prepay?: string; progress?: string; warranty?: string },
+): PaymentConditionItem[] {
+  const list = existing || [];
+  const findContent = (def: (typeof FIXED_PAYMENT_CONDITION_DEFS)[number]) => {
+    const byId = list.find((i) => i.id === def.id);
+    if (byId?.content?.trim()) return byId.content;
+    const byTitle = list.find((i) => {
+      const t = i.title || '';
+      return def.match.some((kw) => t.includes(kw)) || t === def.title;
+    });
+    if (byTitle?.content?.trim()) return byTitle.content;
+    if (def.id === 'pc-prepay' && legacy?.prepay) return legacy.prepay;
+    if (def.id === 'pc-progress' && legacy?.progress) return legacy.progress;
+    if (def.id === 'pc-warranty' && legacy?.warranty) return legacy.warranty;
+    return byId?.content || byTitle?.content || '';
+  };
+  return FIXED_PAYMENT_CONDITION_DEFS.map((d) => ({
+    id: d.id,
+    title: d.title,
+    content: findContent(d),
+  }));
+}
+
+export interface ContractDocument {
   id: string;
   approvalNo: string;
   contractNo: string;
+  /** 完整合同名称 = 项目名称前缀 + 用户后缀 */
   contractName: string;
+  /** 合同名称用户可编辑后缀（30字内） */
+  contractNameSuffix: string;
+  /** 关联需求 */
+  demandId: string;
+  demandName: string;
+  demandNo: string;
+  /** 合同类型，如 工程项目类-安装 */
+  businessType: string;
+  /** 历史阶段字段，列表不再展示 */
   contractType: string;
   contractorNo: string;
   contractorName: string;
   mainContent: string;
   contractDate: string;
+  /** 合同签订金额（中标价 / 实际签署金额） */
   contractAmount: number;
+  /** 修正合同金额 = 签约金额 + 累计变更，即现行合同总价 */
+  revisedContractAmount: number;
   materialAmount: number;
   contractStatus: string;
   contractAttr: string;
@@ -16,18 +149,72 @@
   underFramework: string;
   purchaseMethod: string;
   purchaseMethodDesc: string;
+  /** 报价方式：综合单价 / 费率 / EMC / 总价承包 */
+  quotationMethod: string;
   specialReason: string;
   planStartDate: string;
   planEndDate: string;
-  jiananDiscountRatio: number;
-  jiananPaymentRatio: number;
+  currency: string;
+  projectName: string;
+  /** 项目提报单位 */
+  reportUnit: string;
+  /** 实施主管部门 */
+  implementUnit: string;
+  projectManager: string;
+  applicant: string;
+  applyDept: string;
+  applyTime: string;
+  handlerDept: string;
+  handlerName: string;
+  /** 签约部门 */
+  signDept: string;
+  /** 使用部门 */
+  useDept: string;
+  /** 招标评定书 */
+  bidEvaluationDoc: string;
+  /** 招标保证金 */
+  bidBondAmount: number;
+  /** 中标总额 */
+  awardAmount: number;
+  feeLines: ContractFeeLine[];
+  partyA: ContractParty;
+  partyB: ContractParty;
+  /** 付款比例（图1） */
+  designPrepayRatio: number;
+  designWarrantyRatio: number;
+  jiananPrepayRatio: number;
   jiananWarrantyRatio: number;
-  equipmentPaymentRatio: number;
+  equipmentPrepayRatio: number;
   equipmentWarrantyRatio: number;
-  supervisorPaymentRatio: number;
-  supervisorWarrantyRatio: number;
   otherPrepayRatio: number;
   otherWarrantyRatio: number;
+  /** 各费用项预付款金额（元） */
+  designPrepayAmount: number;
+  equipmentPrepayAmount: number;
+  jiananPrepayAmount: number;
+  otherPrepayAmount: number;
+  /** 承兑比例 */
+  acceptanceRatio: number;
+  /** 电汇比例 */
+  wireTransferRatio: number;
+  /** 涉及阶段（可多选） */
+  involvedStages: string[];
+  /** 付款条件列表（固定八项，内容非必填） */
+  paymentConditions: PaymentConditionItem[];
+  /** 合同考核约定（引用系统配置·考核事项） */
+  assessmentAgreements: ContractAssessmentAgreementRef[];
+  /** 预付款付款条件（1000字内，兼容旧字段） */
+  prepayCondition: string;
+  /** 进度款付款条件（1000字内，兼容旧字段） */
+  progressPayCondition: string;
+  /** 质保金付款条件（1000字内，兼容旧字段） */
+  warrantyPayCondition: string;
+  /** 兼容旧字段 */
+  jiananDiscountRatio: number;
+  jiananPaymentRatio: number;
+  equipmentPaymentRatio: number;
+  supervisorPaymentRatio: number;
+  supervisorWarrantyRatio: number;
   originalAmount: number;
   originalExcludingTax: number;
   originalTax: number;
@@ -50,6 +237,188 @@
   builderCert: string;
   isDeleted: boolean;
 }
+
+/** 合同费用概算固定费用项 */
+export const CONTRACT_FEE_TYPES = ['设计费', '建安费', '设备费', '其他费'] as const;
+
+/** 旧费用名称 → 新名称（编辑/详情兼容） */
+const FEE_TYPE_ALIAS: Record<string, (typeof CONTRACT_FEE_TYPES)[number]> = {
+  建筑施工费: '建安费',
+  建安费: '建安费',
+  设计费: '设计费',
+  设备费: '设备费',
+  其他费用: '其他费',
+  其他费: '其他费',
+};
+
+/** 将历史费用行对齐到固定四项 */
+export function normalizeContractFeeLines(lines?: ContractFeeLine[] | null): ContractFeeLine[] {
+  const source = lines || [];
+  const byType = new Map<string, ContractFeeLine>();
+  source.forEach((l) => {
+    const mapped = FEE_TYPE_ALIAS[l.feeType] || (CONTRACT_FEE_TYPES.includes(l.feeType as (typeof CONTRACT_FEE_TYPES)[number])
+      ? (l.feeType as (typeof CONTRACT_FEE_TYPES)[number])
+      : null);
+    if (!mapped) return;
+    const prev = byType.get(mapped);
+    if (!prev) {
+      byType.set(mapped, { ...l, feeType: mapped, taxRates: [...(l.taxRates || [])] });
+    }
+  });
+  if (byType.size === CONTRACT_FEE_TYPES.length) {
+    return CONTRACT_FEE_TYPES.map((t) => byType.get(t)!);
+  }
+  const fallback = generateContractFeeLines(0);
+  return CONTRACT_FEE_TYPES.map((t, i) => {
+    const hit = byType.get(t);
+    return hit || { ...fallback[i], feeType: t, contractAmount: 0, amountExclTax: 0 };
+  });
+}
+
+/** 付款条件区：各费用项预付款金额字段（两列：设计/建安，设备/其他） */
+export const FEE_PREPAY_AMOUNT_FIELDS = [
+  { key: 'designPrepayAmount' as const, feeType: '设计费', label: '设计费预付款金额' },
+  { key: 'jiananPrepayAmount' as const, feeType: '建安费', label: '建安费预付款金额' },
+  { key: 'equipmentPrepayAmount' as const, feeType: '设备费', label: '设备费预付款金额' },
+  { key: 'otherPrepayAmount' as const, feeType: '其他费', label: '其他费预付款金额' },
+];
+
+/** 预付款比例 = 预付款金额 / 对应费用合同金额 */
+export function calcFeePrepayRatioPercent(prepayAmount: number, feeContractAmount: number): string {
+  if (!feeContractAmount || feeContractAmount <= 0) return '—';
+  const pct = (Number(prepayAmount) || 0) / feeContractAmount * 100;
+  if (!Number.isFinite(pct)) return '—';
+  return `${pct.toFixed(2)}%`;
+}
+export const contractCurrencies = ['人民币', '美元', '欧元'];
+export const contractBusinessTypes = [
+  '工程项目类-施工',
+  '工程项目类-安装',
+  '工程项目类-设备',
+  '工程项目类-监理',
+  '工程项目类-设计',
+  '工程项目类-服务',
+  '工程项目类-总承包',
+  '工程项目类-系统集成',
+  '工程项目类-其他',
+];
+export const feeTaxRateOptions = ['3%', '6%', '9%', '13%', '不可抵扣'];
+export const useDepts = ['炼铁事业部', '炼钢事业部', '轧钢事业部', '能源环保部', '信息部', '基建部', '工程管理部'];
+
+export function buildContractFullName(projectName: string, suffix: string): string {
+  return `${projectName || ''}${suffix || ''}`;
+}
+
+/** 列表金额字段悬浮说明 */
+export const CONTRACT_AMOUNT_FIELD_TIPS = {
+  signed: '实际签署合同的金额（中标价）',
+  revised: '合同签约金额 + 合同累计变更金额，即现行合同总价',
+} as const;
+
+export function calcDaysBetween(start: string, end: string): number {
+  if (!start || !end) return 0;
+  const a = new Date(start).getTime();
+  const b = new Date(end).getTime();
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return 0;
+  return Math.round((b - a) / (24 * 3600 * 1000)) + 1;
+}
+
+export function calcFeeAmountExclTax(amount: number, taxRates: string[]): number {
+  if (!amount) return 0;
+  const rates = taxRates
+    .map((r) => {
+      const m = r.match(/(\d+(?:\.\d+)?)/);
+      return m ? Number(m[1]) / 100 : 0;
+    })
+    .filter((n) => n > 0);
+  const rate = rates.length ? rates.reduce((s, n) => s + n, 0) / rates.length : 0;
+  return Math.round((amount / (1 + rate)) * 100) / 100;
+}
+
+export function generateContractFeeLines(contractAmount: number, demandAmount = 0): ContractFeeLine[] {
+  /** 设计费、建安费、设备费、其他费 */
+  const weights = [0.25, 0.35, 0.3, 0.1];
+  const demandWeights = [0.25, 0.3, 0.35, 0.1];
+  return CONTRACT_FEE_TYPES.map((feeType, i) => {
+    const approved = Math.round((contractAmount || 1000000) * (1.35 + i * 0.08));
+    const occupied = Math.round(approved * 0.42);
+    const available = Math.max(0, approved - occupied);
+    const demandOcc = Math.round((demandAmount || approved * 0.2) * demandWeights[i]);
+    const lineAmt = Math.round((contractAmount || 0) * weights[i]);
+    const taxRates = feeType === '设备费' ? ['13%'] : feeType === '其他费' ? ['6%'] : ['9%'];
+    return {
+      feeType,
+      projectActualAmount: approved,
+      occupiedAmount: occupied,
+      availableAmount: available,
+      currentDemandOccupied: demandOcc,
+      contractAmount: lineAmt,
+      taxRates,
+      amountExclTax: calcFeeAmountExclTax(lineAmt, taxRates),
+    };
+  });
+}
+
+export function calcContractFeeTotals(lines: ContractFeeLine[]) {
+  return lines.reduce(
+    (acc, l) => ({
+      contractAmount: acc.contractAmount + (l.contractAmount || 0),
+      amountExclTax: acc.amountExclTax + (l.amountExclTax || 0),
+    }),
+    { contractAmount: 0, amountExclTax: 0 }
+  );
+}
+
+export function defaultPartyA(): ContractParty {
+  return {
+    companyName: '广西钢铁集团有限公司',
+    taxNo: '91450800MA5XXXXXXX',
+    bankName: '中国工商银行贵港分行',
+    bankAccount: '2102 0123 4567 8901 234',
+    address: '广西壮族自治区贵港市港北区',
+    legalRep: '李明辉',
+    phone: '0775-1234567',
+    email: 'contract@gxsteel.com.cn',
+    contact: '王小明',
+    contactPhone: '13800138001',
+  };
+}
+
+export function defaultPartyB(name: string, manager: string): ContractParty {
+  return {
+    companyName: name || '',
+    taxNo: '91320000MA1XXXXXXX',
+    bankName: '中国建设银行南京分行',
+    bankAccount: '3200 1678 9012 3456 789',
+    address: '江苏省南京市建邺区',
+    legalRep: manager || '',
+    phone: '025-87654321',
+    email: '',
+    contact: manager || '',
+    contactPhone: manager ? '13900139001' : '',
+  };
+}
+
+const projectNameByApproval: Record<string, string> = {
+  'LX-2026-001': '高炉大修及配套改造工程',
+  'LX-2026-002': '转炉系统升级改造工程',
+  'LX-2026-003': '轧机主传动装置更新项目',
+  'LX-2026-004': '自动化控制系统升级项目',
+  'LX-2026-005': '原料场智能化改造工程',
+  'LX-2026-006': '环保除尘设施完善工程',
+  'LX-2026-007': '余热发电锅炉安装工程',
+  'LX-2026-008': '污水处理厂设备更新项目',
+  'LX-2026-009': '配电室高低压设备更新项目',
+  'LX-2026-010': '办公楼信息化基础设施工程',
+  'LX-2026-011': '厂区道路硬化及管网改造工程',
+  'LX-2026-012': '安全防护设施完善升级工程',
+  'LX-2026-013': '仓储物流中心建设工程',
+  'LX-2026-014': '环保监测站房建设工程',
+  'LX-2026-015': '消防系统升级改造工程',
+};
+
+const implementUnits = ['炼铁事业部', '炼钢事业部', '轧钢事业部', '能源环保部', '信息部', '基建部'];
+const reportUnits = ['高炉分厂', '烧结厂', '第一炼钢厂', '第二炼钢厂', '热轧一厂', '热轧二厂', '冷轧厂', '焦化厂'];
 
 export interface AmountChangeRecord {
   id: string;
@@ -161,6 +530,7 @@ export const contractDocTypes = ['合同开工', '合同交工', '合同竣工',
 export const contractDocStatuses = ['待确认', '已确认', '已结案', '已核销', '已抛送'];
 export const contractCategories = ['设备', '施工', '监理', '设计', '服务', '总承包', '系统集成', '其他'];
 export const purchaseMethods = ['公开招标', '邀请招标', '竞争性谈判', '竞争性磋商', '询价', '单一来源', '保供大宗长协'];
+export const quotationMethods = ['综合单价', '费率', 'EMC', '总价承包'] as const;
 export const contractAttrs = ['招标', '非招标'];
 export const changeTypes = ['订约', '追加减', '修改条款专用'];
 export const materialChangeTypes = ['订约', '追加减'];
@@ -175,7 +545,7 @@ export const urgencies = ['普通', '加急', '特急'];
 export const conditionFields = ['异动金额', '异动类型', '合同类型', '采购方式', '合同金额'];
 export const conditionOperators = ['等于', '不等于', '大于', '小于', '大于等于', '小于等于', '包含', '不包含', '为空', '不为空'];
 
-export const contractDocuments: ContractDocument[] = [
+const contractDocumentSeeds = [
   { id: 'cd-001', approvalNo: 'LX-2026-001', contractNo: 'HT-2026-001', contractName: '高炉本体耐材砌筑施工合同', contractType: '合同开工', contractorNo: 'CS-001', contractorName: '南京钢铁建设集团有限公司', mainContent: '高炉本体耐材砌筑及配套设施安装工程，包括炉壳内衬砌筑、热风管道保温等施工内容', contractDate: '2026-01-15', contractAmount: 2450000, materialAmount: 350000, contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否', purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '', planStartDate: '2026-02-01', planEndDate: '2026-08-31', jiananDiscountRatio: 0, jiananPaymentRatio: 80, jiananWarrantyRatio: 5, equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0, otherPrepayRatio: 20, otherWarrantyRatio: 0, originalAmount: 2450000, originalExcludingTax: 2259400, originalTax: 190600, originalMaterialAmount: 350000, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '', partyBManager: '赵建国', partyARep: '李明辉', teamLeader: '王大勇', controlReleaseNo: '', route: '厂区主干道-高炉区域', supervisorEngineer: '', bidLetterFile: '', attachments: ['施工方案.pdf', '安全协议.pdf'], contractTextFile: '高炉耐材合同正本.pdf', safetyBCert: '', safetyBCertNo: '', builderCert: '', isDeleted: false },
   { id: 'cd-002', approvalNo: 'LX-2026-002', contractNo: 'HT-2026-002', contractName: '转炉设备基础施工合同', contractType: '合同交工', contractorNo: 'CS-002', contractorName: '江苏建工集团有限公司', mainContent: '转炉设备基础施工及钢结构安装，包含地基处理、混凝土浇筑、预埋件安装等', contractDate: '2026-02-01', contractAmount: 1850000, materialAmount: 280000, contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否', purchaseMethod: '邀请招标', purchaseMethodDesc: '', specialReason: '', planStartDate: '2026-02-15', planEndDate: '2026-09-30', jiananDiscountRatio: 5, jiananPaymentRatio: 85, jiananWarrantyRatio: 3, equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0, otherPrepayRatio: 15, otherWarrantyRatio: 0, originalAmount: 1850000, originalExcludingTax: 1697200, originalTax: 152800, originalMaterialAmount: 280000, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '', partyBManager: '周建华', partyARep: '陈志强', teamLeader: '刘军', controlReleaseNo: '', route: '炼钢区域A区', supervisorEngineer: '张监理', bidLetterFile: '', attachments: ['基础施工图.pdf', '钢结构方案.pdf'], contractTextFile: '转炉基础合同正本.pdf', safetyBCert: 'B证-2026-001.pdf', safetyBCertNo: 'B证-2026-001', builderCert: '建造师-周建华.pdf', isDeleted: false },
   { id: 'cd-003', approvalNo: 'LX-2026-003', contractNo: 'HT-2026-003', contractName: '轧机主传动装置采购安装合同', contractType: '合同开工', contractorNo: 'CS-003', contractorName: '西门子工业自动化有限公司', mainContent: '轧机主传动装置采购、安装及调试，包括电机、变频器、控制系统等', contractDate: '2026-02-20', contractAmount: 3200000, materialAmount: 0, contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否', purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '', planStartDate: '2026-03-10', planEndDate: '2026-10-31', jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0, equipmentPaymentRatio: 70, equipmentWarrantyRatio: 10, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0, otherPrepayRatio: 30, otherWarrantyRatio: 0, originalAmount: 3200000, originalExcludingTax: 2831900, originalTax: 368100, originalMaterialAmount: 0, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '', partyBManager: 'Thomas Mueller', partyARep: '赵卫东', teamLeader: '', controlReleaseNo: '', route: '轧钢车间主传动区', supervisorEngineer: '', bidLetterFile: '中标通知书-003.pdf', attachments: ['技术协议.pdf', '交货计划.pdf'], contractTextFile: '轧机传动合同正本.pdf', safetyBCert: '', safetyBCertNo: '', builderCert: '', isDeleted: false },
@@ -192,6 +562,435 @@ export const contractDocuments: ContractDocument[] = [
   { id: 'cd-014', approvalNo: 'LX-2026-014', contractNo: 'HT-2026-014', contractName: '环保监测站房建设合同', contractType: '合同开工', contractorNo: 'CS-014', contractorName: '江苏省环境工程有限公司', mainContent: '环保监测站房建设及设备安装，包括监测站房主体、采样平台、供电系统等', contractDate: '2026-05-25', contractAmount: 680000, materialAmount: 120000, contractStatus: '待确认', contractAttr: '非招标', frameworkContract: '否', underFramework: '否', purchaseMethod: '竞争性磋商', purchaseMethodDesc: '', specialReason: '', planStartDate: '2026-06-10', planEndDate: '2026-10-31', jiananDiscountRatio: 0, jiananPaymentRatio: 85, jiananWarrantyRatio: 3, equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0, otherPrepayRatio: 15, otherWarrantyRatio: 0, originalAmount: 680000, originalExcludingTax: 623900, originalTax: 56100, originalMaterialAmount: 120000, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '', partyBManager: '施建华', partyARep: '刘伟', teamLeader: '张勇', controlReleaseNo: '', route: '环保监测区', supervisorEngineer: '陈监理', bidLetterFile: '', attachments: ['监测方案.pdf'], contractTextFile: '监测站合同正本.pdf', safetyBCert: 'B证-2026-004.pdf', safetyBCertNo: 'B证-2026-004', builderCert: '建造师-施建华.pdf', isDeleted: false },
   { id: 'cd-015', approvalNo: 'LX-2026-015', contractNo: 'HT-2026-015', contractName: '消防系统升级改造合同', contractType: '合同开工', contractorNo: 'CS-015', contractorName: '南京消防工程有限公司', mainContent: '消防系统升级改造及验收，包括自动喷淋系统、火灾报警系统、消防联动控制等', contractDate: '2026-06-01', contractAmount: 560000, materialAmount: 95000, contractStatus: '待确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否', purchaseMethod: '邀请招标', purchaseMethodDesc: '', specialReason: '', planStartDate: '2026-06-20', planEndDate: '2026-09-30', jiananDiscountRatio: 0, jiananPaymentRatio: 80, jiananWarrantyRatio: 5, equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 0, supervisorWarrantyRatio: 0, otherPrepayRatio: 20, otherWarrantyRatio: 0, originalAmount: 560000, originalExcludingTax: 513800, originalTax: 46200, originalMaterialAmount: 95000, settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '', partyBManager: '张雷', partyARep: '陈建华', teamLeader: '刘勇', controlReleaseNo: '', route: '', supervisorEngineer: '', bidLetterFile: '', attachments: ['消防方案.pdf'], contractTextFile: '消防合同正本.pdf', safetyBCert: '', safetyBCertNo: '', builderCert: '', isDeleted: false },
 ];
+
+function enrichContractDocument(seed: (typeof contractDocumentSeeds)[number], index: number): ContractDocument {
+  const projectName = projectNameByApproval[seed.approvalNo] || seed.contractName.replace(/合同$/, '');
+  const suffix = seed.contractName.startsWith(projectName)
+    ? seed.contractName.slice(projectName.length)
+    : seed.contractName.replace(projectName, '') || seed.contractName;
+  const bizMap: Record<string, string> = {
+    合同开工: '工程项目类-施工',
+    合同交工: '工程项目类-施工',
+    合同竣工: '工程项目类-施工',
+    结算进口: '工程项目类-设备',
+    结算出口: '工程项目类-服务',
+  };
+  const businessType =
+    seed.equipmentPaymentRatio > 0 && seed.jiananPaymentRatio === 0
+      ? '工程项目类-设备'
+      : seed.jiananPaymentRatio > 0 && seed.equipmentPaymentRatio === 0
+        ? '工程项目类-安装'
+        : bizMap[seed.contractType] || '工程项目类-其他';
+  const demandNo = `REQ-2026-${String(index + 1).padStart(3, '0')}`;
+  const demandName = ['耐材砌筑需求', '基础施工需求', '设备采购需求', '系统集成需求', '智能化改造需求'][index % 5];
+  const feeLines = normalizeContractFeeLines(
+    generateContractFeeLines(seed.contractAmount, Math.round(seed.contractAmount * 0.22)),
+  );
+  const feeAmt = (type: string) => feeLines.find((l) => l.feeType === type)?.contractAmount || 0;
+  const partyA = {
+    ...defaultPartyA(),
+    legalRep: seed.partyARep || defaultPartyA().legalRep,
+    contact: '王小明',
+    contactPhone: '13800138001',
+  };
+  const partyB = {
+    ...defaultPartyB(seed.contractorName, seed.partyBManager),
+    contactPhone: '13900139001',
+  };
+  const changeAmount = index % 3 === 0 ? Math.round(seed.contractAmount * 0.08) : index % 3 === 1 ? Math.round(seed.contractAmount * 0.03) : 0;
+  return {
+    ...seed,
+    contractName: buildContractFullName(projectName, suffix.startsWith(projectName) ? '' : suffix) || seed.contractName,
+    contractNameSuffix: suffix.length > 30 ? suffix.slice(0, 30) : suffix,
+    demandId: `demand-${String(index + 1).padStart(3, '0')}`,
+    demandName,
+    demandNo,
+    businessType,
+    quotationMethod: quotationMethods[index % quotationMethods.length],
+    revisedContractAmount: seed.contractAmount + changeAmount,
+    currency: '人民币',
+    projectName,
+    reportUnit: reportUnits[index % reportUnits.length],
+    implementUnit: implementUnits[index % implementUnits.length],
+    projectManager: seed.partyARep || '张明远',
+    applicant: '王小明',
+    applyDept: '信息部',
+    applyTime: `${seed.contractDate} 09:30:00`,
+    handlerDept: implementUnits[index % implementUnits.length],
+    handlerName: seed.partyARep || '张明远',
+    signDept: implementUnits[index % implementUnits.length],
+    useDept: useDepts[index % useDepts.length],
+    bidEvaluationDoc: `招标评定书(${10000000 + index * 137})`,
+    bidBondAmount: Math.round(seed.contractAmount * 0.002 * 100) / 100,
+    awardAmount: seed.contractAmount,
+    feeLines,
+    partyA,
+    partyB,
+    designPrepayRatio: 10,
+    designWarrantyRatio: 5,
+    jiananPrepayRatio: seed.jiananPaymentRatio || 10,
+    jiananWarrantyRatio: seed.jiananWarrantyRatio || 5,
+    equipmentPrepayRatio: seed.equipmentPaymentRatio || 10,
+    equipmentWarrantyRatio: seed.equipmentWarrantyRatio || 5,
+    otherPrepayRatio: seed.otherPrepayRatio || 10,
+    otherWarrantyRatio: seed.otherWarrantyRatio || 5,
+    designPrepayAmount: Math.round(feeAmt('设计费') * 0.1),
+    equipmentPrepayAmount: Math.round(feeAmt('设备费') * 0.1),
+    jiananPrepayAmount: Math.round(feeAmt('建安费') * 0.1),
+    otherPrepayAmount: Math.round(feeAmt('其他费') * 0.1),
+    acceptanceRatio: 20,
+    wireTransferRatio: 80,
+    involvedStages: index % 3 === 0
+      ? ['单体调试', '冷态大联调']
+      : index % 3 === 1
+        ? ['单体调试', '冷态大联调', '热试']
+        : ['热试'],
+    prepayCondition: '合同签订后15日内支付合同金额的10%作为预付款，乙方提交等额预付款保函。',
+    progressPayCondition: '按月申报进度，经监理及甲方审核后支付当月已完工程量对应价款的80%。',
+    warrantyPayCondition: '竣工验收合格满一年且无质量异议后，支付质保金；质保金比例为合同金额的5%。',
+    paymentConditions: createDefaultPaymentConditions({
+      prepay: '合同签订后15日内支付合同金额的10%作为预付款，乙方提交等额预付款保函。',
+      progress: '按月申报进度，经监理及甲方审核后支付当月已完工程量对应价款的80%。',
+      completion: '工程完工并经甲方书面确认后30日内支付至累计已付金额达合同额的90%。',
+      debug: '单体调试合格后支付调试款，金额为合同额的3%。',
+      acceptance: '竣工验收合格后支付验收款，金额为合同额的2%。',
+      settlement: '结算审核定案后支付结算尾款。',
+      warranty: '竣工验收合格满一年且无质量异议后，支付质保金；质保金比例为合同金额的5%。',
+      performance: '履约保证金在合同履约完毕并办结结算后无息退还。',
+    }),
+    assessmentAgreements: buildDemoAssessmentAgreements(index),
+    contractTextFile: seed.contractTextFile || `${seed.contractNo}-合同正本.pdf`,
+  };
+}
+
+/** 演示：为部分合同预置考核约定 */
+function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreementRef[] {
+  const catalog: ContractAssessmentAgreementRef[] = [
+    {
+      id: 'ai-001',
+      code: 'KHZD-2026-0001',
+      shortName: '关键节点延误考核',
+      assessmentType: '进度',
+      amountYuan: 20000,
+      department: '工程管理部',
+      detail: '关键节点延误超过合同约定宽限期的，按次考核；累计延误超7个日历日加重考核。',
+    },
+    {
+      id: 'ai-003',
+      code: 'KHZD-2026-0003',
+      shortName: '检验批不合格考核',
+      assessmentType: '质量',
+      amountYuan: 15000,
+      department: '质量部',
+      detail: '检验批抽检不合格且整改超期未闭环的，按批次考核责任单位。',
+    },
+    {
+      id: 'ai-005',
+      code: 'KHZD-2026-0005',
+      shortName: '高处作业违规考核',
+      assessmentType: '安全',
+      amountYuan: 12000,
+      department: '安全环保部',
+      detail: '高处作业未按规定佩戴防护、临边防护缺失等现场违章，按次考核。',
+    },
+    {
+      id: 'ai-007',
+      code: 'KHZD-2026-0007',
+      shortName: '项目管理责任制缺失考核',
+      assessmentType: '管理',
+      amountYuan: 10000,
+      department: '工程管理部',
+      detail: '未按合同落实项目管理责任制、现场管理混乱影响履约的，予以考核。',
+    },
+    {
+      id: 'ai-009',
+      code: 'KHZD-2026-0009',
+      shortName: '文明施工不达标考核',
+      assessmentType: '其他',
+      amountYuan: 6000,
+      department: '基建部',
+      detail: '现场文明施工不达标、扬尘或物料堆放混乱经整改仍不到位的，予以考核。',
+    },
+  ];
+  const count = 2 + (index % 3);
+  const start = index % catalog.length;
+  const rows: ContractAssessmentAgreementRef[] = [];
+  for (let i = 0; i < count; i++) {
+    rows.push(catalog[(start + i) % catalog.length]);
+  }
+  return rows;
+}
+
+export function isSupervisorContract(c: Pick<ContractDocument, 'businessType' | 'contractName'>): boolean {
+  return (c.businessType || '').includes('监理') || (c.contractName || '').includes('监理');
+}
+
+const supervisorContractSeeds: Array<Partial<ContractDocument> & {
+  id: string;
+  approvalNo: string;
+  contractNo: string;
+  contractName: string;
+  contractType: string;
+  contractorNo: string;
+  contractorName: string;
+  mainContent: string;
+  contractDate: string;
+  contractAmount: number;
+  materialAmount: number;
+  contractStatus: ContractStatus;
+  contractAttr: string;
+  frameworkContract: string;
+  underFramework: string;
+  purchaseMethod: string;
+  purchaseMethodDesc: string;
+  specialReason: string;
+  planStartDate: string;
+  planEndDate: string;
+  jiananDiscountRatio: number;
+  jiananPaymentRatio: number;
+  jiananWarrantyRatio: number;
+  equipmentPaymentRatio: number;
+  equipmentWarrantyRatio: number;
+  supervisorPaymentRatio: number;
+  supervisorWarrantyRatio: number;
+  otherPrepayRatio: number;
+  otherWarrantyRatio: number;
+  originalAmount: number;
+  originalExcludingTax: number;
+  originalTax: number;
+  originalMaterialAmount: number;
+  settlementImportAmount: number;
+  settlementImportDate: string;
+  settlementExportAmount: number;
+  settlementExportDate: string;
+  currency: string;
+  exchangeRate: number;
+  taxRate: string;
+  feeType: string;
+  useDept: string;
+  demandDept: string;
+  handlerName: string;
+  handlerPhone: string;
+  demandContact: string;
+  demandPhone: string;
+  projectManager: string;
+  supervisorEngineer: string;
+  remark: string;
+  createTime: string;
+  updateTime: string;
+}> = [
+  {
+    id: 'cd-sup-001', approvalNo: 'LX-2026-001', contractNo: 'HT-JL-2026-001', contractName: '高炉大修工程监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-001', contractorName: '江苏华建工程监理有限公司',
+    mainContent: '高炉大修工程全过程监理服务', contractDate: '2026-01-10', contractAmount: 380000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-01-15', planEndDate: '2026-12-31',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 80, supervisorWarrantyRatio: 5,
+    otherPrepayRatio: 15, otherWarrantyRatio: 0,
+    originalAmount: 380000, originalExcludingTax: 348600, originalTax: 31400, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '炼铁事业部', demandDept: '工程管理部',
+    handlerName: '周监理', handlerPhone: '13800001101', demandContact: '张工', demandPhone: '13900001101',
+    projectManager: '王经理', supervisorEngineer: '周监理', remark: '', createTime: '2026-01-10 09:00:00', updateTime: '2026-01-10 09:00:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+  {
+    id: 'cd-sup-002', approvalNo: 'LX-2026-002', contractNo: 'HT-JL-2026-002', contractName: '转炉改造工程监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-002', contractorName: '中冶京诚工程技术有限公司',
+    mainContent: '转炉改造工程监理及质量控制', contractDate: '2026-01-25', contractAmount: 420000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '邀请招标', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-02-01', planEndDate: '2026-11-30',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 85, supervisorWarrantyRatio: 3,
+    otherPrepayRatio: 12, otherWarrantyRatio: 0,
+    originalAmount: 420000, originalExcludingTax: 385300, originalTax: 34700, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '炼钢事业部', demandDept: '工程管理部',
+    handlerName: '李监理', handlerPhone: '13800001102', demandContact: '赵工', demandPhone: '13900001102',
+    projectManager: '刘经理', supervisorEngineer: '李监理', remark: '', createTime: '2026-01-25 10:00:00', updateTime: '2026-01-25 10:00:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+  {
+    id: 'cd-sup-003', approvalNo: 'LX-2026-003', contractNo: 'HT-JL-2026-003', contractName: '轧钢产线升级监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-001', contractorName: '江苏华建工程监理有限公司',
+    mainContent: '轧钢产线升级工程监理', contractDate: '2026-02-15', contractAmount: 350000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-03-01', planEndDate: '2026-12-31',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 80, supervisorWarrantyRatio: 5,
+    otherPrepayRatio: 15, otherWarrantyRatio: 0,
+    originalAmount: 350000, originalExcludingTax: 321100, originalTax: 28900, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '轧钢事业部', demandDept: '工程管理部',
+    handlerName: '陈监理', handlerPhone: '13800001103', demandContact: '孙工', demandPhone: '13900001103',
+    projectManager: '钱经理', supervisorEngineer: '陈监理', remark: '', createTime: '2026-02-15 11:00:00', updateTime: '2026-02-15 11:00:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+  {
+    id: 'cd-sup-004', approvalNo: 'LX-2026-005', contractNo: 'HT-JL-2026-004', contractName: '原料场智能化监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-003', contractorName: '上海宝钢工程监理有限公司',
+    mainContent: '原料场智能化改造工程监理', contractDate: '2026-03-05', contractAmount: 280000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '非招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '竞争性谈判', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-03-20', planEndDate: '2026-12-31',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 75, supervisorWarrantyRatio: 5,
+    otherPrepayRatio: 20, otherWarrantyRatio: 0,
+    originalAmount: 280000, originalExcludingTax: 256900, originalTax: 23100, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '炼铁事业部', demandDept: '工程管理部',
+    handlerName: '吴监理', handlerPhone: '13800001104', demandContact: '郑工', demandPhone: '13900001104',
+    projectManager: '冯经理', supervisorEngineer: '吴监理', remark: '', createTime: '2026-03-05 09:30:00', updateTime: '2026-03-05 09:30:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+  {
+    id: 'cd-sup-005', approvalNo: 'LX-2026-006', contractNo: 'HT-JL-2026-005', contractName: '环保除尘设施监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-002', contractorName: '中冶京诚工程技术有限公司',
+    mainContent: '环保除尘设施建设工程监理', contractDate: '2026-03-18', contractAmount: 260000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-04-01', planEndDate: '2026-11-30',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 80, supervisorWarrantyRatio: 5,
+    otherPrepayRatio: 15, otherWarrantyRatio: 0,
+    originalAmount: 260000, originalExcludingTax: 238500, originalTax: 21500, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '能源环保部', demandDept: '工程管理部',
+    handlerName: '徐监理', handlerPhone: '13800001105', demandContact: '何工', demandPhone: '13900001105',
+    projectManager: '曹经理', supervisorEngineer: '徐监理', remark: '', createTime: '2026-03-18 14:00:00', updateTime: '2026-03-18 14:00:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+  {
+    id: 'cd-sup-006', approvalNo: 'LX-2026-007', contractNo: 'HT-JL-2026-006', contractName: '余热发电工程监理合同',
+    contractType: '合同开工', contractorNo: 'CS-JL-003', contractorName: '上海宝钢工程监理有限公司',
+    mainContent: '余热发电锅炉及配套工程监理', contractDate: '2026-03-28', contractAmount: 310000, materialAmount: 0,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '否', underFramework: '否',
+    purchaseMethod: '公开招标', purchaseMethodDesc: '', specialReason: '',
+    planStartDate: '2026-04-15', planEndDate: '2027-02-28',
+    jiananDiscountRatio: 0, jiananPaymentRatio: 0, jiananWarrantyRatio: 0,
+    equipmentPaymentRatio: 0, equipmentWarrantyRatio: 0, supervisorPaymentRatio: 80, supervisorWarrantyRatio: 5,
+    otherPrepayRatio: 15, otherWarrantyRatio: 0,
+    originalAmount: 310000, originalExcludingTax: 284400, originalTax: 25600, originalMaterialAmount: 0,
+    settlementImportAmount: 0, settlementImportDate: '', settlementExportAmount: 0, settlementExportDate: '',
+    currency: '人民币', exchangeRate: 1, taxRate: '9%', feeType: '其他费用', useDept: '能源环保部', demandDept: '工程管理部',
+    handlerName: '韩监理', handlerPhone: '13800001106', demandContact: '唐工', demandPhone: '13900001106',
+    projectManager: '邓经理', supervisorEngineer: '韩监理', remark: '', createTime: '2026-03-28 10:00:00', updateTime: '2026-03-28 10:00:00',
+    businessType: '工程项目类-监理', contractNameSuffix: '监理服务',
+  },
+];
+
+export const contractDocuments: ContractDocument[] = [
+  ...contractDocumentSeeds.map(enrichContractDocument),
+  ...supervisorContractSeeds.map((seed) => {
+    const enriched = enrichContractDocument(seed as typeof contractDocumentSeeds[0]);
+    return { ...enriched, businessType: '工程项目类-监理' };
+  }),
+];
+
+export function createEmptyContractDocument(): ContractDocument {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = String(today.getMonth() + 1).padStart(2, '0');
+  const d = String(today.getDate()).padStart(2, '0');
+  const dateStr = `${y}-${m}-${d}`;
+  return {
+    id: '',
+    approvalNo: '',
+    contractNo: '',
+    contractName: '',
+    contractNameSuffix: '',
+    demandId: '',
+    demandName: '',
+    demandNo: '',
+    contractType: '合同开工',
+    businessType: '工程项目类-安装',
+    contractorNo: '',
+    contractorName: '',
+    mainContent: '',
+    contractDate: dateStr,
+    contractAmount: 0,
+    revisedContractAmount: 0,
+    materialAmount: 0,
+    contractStatus: '待确认',
+    contractAttr: '招标',
+    frameworkContract: '否',
+    underFramework: '否',
+    purchaseMethod: '公开招标',
+    purchaseMethodDesc: '',
+    quotationMethod: '',
+    specialReason: '',
+    planStartDate: '',
+    planEndDate: '',
+    currency: '人民币',
+    projectName: '',
+    reportUnit: '',
+    implementUnit: '',
+    projectManager: '',
+    applicant: '王小明',
+    applyDept: '信息部',
+    applyTime: `${dateStr} ${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}:00`,
+    handlerDept: '',
+    handlerName: '',
+    signDept: '招标委员会',
+    useDept: '',
+    bidEvaluationDoc: '',
+    bidBondAmount: 0,
+    awardAmount: 0,
+    feeLines: generateContractFeeLines(0).map((l) => ({ ...l, contractAmount: 0, amountExclTax: 0 })),
+    partyA: defaultPartyA(),
+    partyB: defaultPartyB('', ''),
+    designPrepayRatio: 0,
+    designWarrantyRatio: 0,
+    jiananPrepayRatio: 0,
+    jiananWarrantyRatio: 0,
+    equipmentPrepayRatio: 0,
+    equipmentWarrantyRatio: 0,
+    otherPrepayRatio: 0,
+    otherWarrantyRatio: 0,
+    designPrepayAmount: 0,
+    equipmentPrepayAmount: 0,
+    jiananPrepayAmount: 0,
+    otherPrepayAmount: 0,
+    acceptanceRatio: 0,
+    wireTransferRatio: 0,
+    involvedStages: [],
+    paymentConditions: createDefaultPaymentConditions(),
+    assessmentAgreements: [],
+    prepayCondition: '',
+    progressPayCondition: '',
+    warrantyPayCondition: '',
+    jiananDiscountRatio: 0,
+    jiananPaymentRatio: 0,
+    equipmentPaymentRatio: 0,
+    supervisorPaymentRatio: 0,
+    supervisorWarrantyRatio: 0,
+    originalAmount: 0,
+    originalExcludingTax: 0,
+    originalTax: 0,
+    originalMaterialAmount: 0,
+    settlementImportAmount: 0,
+    settlementImportDate: '',
+    settlementExportAmount: 0,
+    settlementExportDate: '',
+    partyBManager: '',
+    partyARep: '',
+    teamLeader: '',
+    controlReleaseNo: '',
+    route: '',
+    supervisorEngineer: '',
+    bidLetterFile: '',
+    attachments: [],
+    contractTextFile: '',
+    safetyBCert: '',
+    safetyBCertNo: '',
+    builderCert: '',
+    isDeleted: false,
+  };
+}
 
 // Generate amount change records
 export function generateTaxDetails(): TaxDetail[] {
@@ -320,6 +1119,17 @@ export const materialChangeRecords: MaterialChangeRecord[] = [
 
 export function getContractDocumentById(id: string): ContractDocument | undefined {
   return contractDocuments.find((c) => c.id === id);
+}
+
+export function getContractDocumentByNo(contractNo: string): ContractDocument | undefined {
+  if (!contractNo) return undefined;
+  return contractDocuments.find((c) => c.contractNo === contractNo);
+}
+
+/** 列表展示用：合同文本附件文件名（无则回退默认命名） */
+export function getContractTextFileName(doc: Pick<ContractDocument, 'contractTextFile' | 'contractNo' | 'contractName'>): string {
+  if (doc.contractTextFile?.trim()) return doc.contractTextFile.trim();
+  return `${doc.contractNo || '合同'}-合同正本.pdf`;
 }
 
 export function getAmountChangesByContract(contractId: string): AmountChangeRecord[] {

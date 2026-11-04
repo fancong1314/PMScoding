@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
 import { projectPlans, withPaymentPlans, normalizeReviewStatus, withAnnualPlanOrgFields, ANNUAL_DECL_STORAGE_KEY } from '@/mocks/projectPlans';
@@ -414,7 +414,7 @@ export default function DeclarationFormPage() {
               </h2>
               <p className="text-xs text-steel-400 mt-0.5">
                 {fromLeaderReview
-                  ? `项目办呈送 · 已通过后发起修改：${form.planName || planId}`
+                  ? `年度计划呈送 · 已通过后发起修改：${form.planName || planId}`
                   : isEdit
                     ? `当前编辑：${form.planName || planId}`
                     : `当前项目大类：${majorType}，请填写信息后保存或提交`}

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
 import {
@@ -328,7 +328,7 @@ export default function LeaderReviewPage() {
     <Layout>
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">项目办呈送</h1>
+          <h1 className="text-lg font-semibold text-steel-900">年度计划呈送</h1>
           <p className="text-xs text-steel-400 mt-0.5">
             对会审后的年度计划进行呈核领导、审批处置与状态跟踪
           </p>
