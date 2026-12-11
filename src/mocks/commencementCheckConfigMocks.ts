@@ -16,7 +16,10 @@ export interface CommencementCheckTypeConfig {
   updatedAt: string;
 }
 
-const STORAGE_KEY = 'pms_commencement_check_config_v1';
+/** 开工检查配置 · 合同类型列表（零星工程置顶） */
+export const commencementContractTypes = ['零星工程', ...contractBusinessTypes];
+
+const STORAGE_KEY = 'pms_commencement_check_config_v2';
 
 /** 图1 当前默认开工检查项 */
 export const BASE_COMMENCEMENT_CHECK_ITEMS: Omit<CommencementCheckConfigItem, 'id' | 'sortOrder'>[] = [
@@ -36,6 +39,19 @@ export const BASE_COMMENCEMENT_CHECK_ITEMS: Omit<CommencementCheckConfigItem, 'i
 
 /** 各合同类型差异化演示子集（保证每个类型都有数据） */
 const TYPE_ITEM_OVERRIDES: Record<string, { contents: string[]; requireAttach?: string[] }> = {
+  零星工程: {
+    contents: [
+      '零星协议单已签发',
+      '框架合同有效期内',
+      '作业地点与协议单一致',
+      '安全交底完成',
+      '特种作业人员持证上岗',
+      '临时用电方案确认',
+      '施工机具进场验收',
+      '现场隔离与警示到位',
+    ],
+    requireAttach: ['零星协议单已签发', '安全交底完成', '特种作业人员持证上岗'],
+  },
   '工程项目类-施工': {
     contents: BASE_COMMENCEMENT_CHECK_ITEMS.map((i) => i.content),
     requireAttach: ['项目已立项', '施工合同签订', '工程施工组织设计（方案）完成', '工程安全报监'],
@@ -163,7 +179,7 @@ function buildItemsForType(contractType: string, typeIdx = 0): CommencementCheck
 
 function buildSeedConfigs(): CommencementCheckTypeConfig[] {
   const now = '2026-03-20 10:00:00';
-  return contractBusinessTypes.map((contractType, i) => ({
+  return commencementContractTypes.map((contractType, i) => ({
     contractType,
     items: buildItemsForType(contractType, i),
     updater: '系统管理员',
@@ -182,7 +198,7 @@ function loadConfigs(): CommencementCheckTypeConfig[] {
       if (Array.isArray(parsed) && parsed.length > 0) {
         // 补齐缺失的合同类型，保证每个分区有数据
         const map = new Map(parsed.map((c) => [c.contractType, c]));
-        contractBusinessTypes.forEach((t, idx) => {
+        commencementContractTypes.forEach((t, idx) => {
           if (!map.has(t)) {
             map.set(t, {
               contractType: t,
@@ -192,7 +208,7 @@ function loadConfigs(): CommencementCheckTypeConfig[] {
             });
           }
         });
-        return contractBusinessTypes.map((t) => map.get(t)!);
+        return commencementContractTypes.map((t) => map.get(t)!);
       }
     }
   } catch {

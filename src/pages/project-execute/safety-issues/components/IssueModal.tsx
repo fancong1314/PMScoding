@@ -1,17 +1,17 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ASSESSMENT_AMOUNT_TIP,
+  QUALITY_ASSESSMENT_AMOUNT_TIP,
+  ISSUE_CREATE_ATTACHMENT_CONFIGS,
   contracts,
   formatPartyDisplay,
   safetyIssueTypes,
   qualityIssueTypes,
   standardsContent,
   type Issue,
+  type IssueAssessmentItemRef,
 } from '@/mocks/qualitySafetyMocks';
-import {
-  getSafetyIssueCreateAttachmentConfigs,
-  getQualityIssueCreateAttachmentConfigs,
-} from '@/mocks/archiveConfigMocks';
+import type { AttachmentConfig } from '@/mocks/archiveConfigMocks';
 import {
   FormField,
   FormSection,
@@ -21,6 +21,12 @@ import {
 import AttachmentUploadSection, {
   type AttachmentUploadMap,
 } from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import AssessmentSelectModal from '@/pages/project-contract/document/components/AssessmentSelectModal';
+import {
+  assessmentTypeStyle,
+  formatAssessmentAmount,
+  type ContractAssessmentAgreement,
+} from '@/mocks/assessmentItemMocks';
 
 interface IssueModalProps {
   open: boolean;
@@ -51,10 +57,7 @@ export default function IssueModal({
 }: IssueModalProps) {
   const isSafety = issueCategory === 'safety';
   const typeOptions = isSafety ? safetyIssueTypes : qualityIssueTypes;
-  const attachConfigs = useMemo(
-    () => (isSafety ? getSafetyIssueCreateAttachmentConfigs() : getQualityIssueCreateAttachmentConfigs()),
-    [isSafety],
-  );
+  const attachConfigs = ISSUE_CREATE_ATTACHMENT_CONFIGS as AttachmentConfig[];
   const contractMeta = useMemo(() => {
     const byNo = contracts.find((c) => c.contractNo === contractNo);
     if (byNo) return byNo;
@@ -81,6 +84,9 @@ export default function IssueModal({
   const [suggestedMeasures, setSuggestedMeasures] = useState(issue?.suggestedMeasures || '');
   const [deadline, setDeadline] = useState(issue?.deadline || '');
   const [needAssessment, setNeedAssessment] = useState(issue?.needAssessment ?? false);
+  const [assessmentItems, setAssessmentItems] = useState<IssueAssessmentItemRef[]>(
+    () => issue?.assessmentItems || [],
+  );
   const [assessmentAmount, setAssessmentAmount] = useState(
     issue?.assessmentAmount ? String(issue.assessmentAmount) : '',
   );
@@ -89,6 +95,7 @@ export default function IssueModal({
   const [uploads, setUploads] = useState<AttachmentUploadMap>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [standardsOpen, setStandardsOpen] = useState(false);
+  const [showAssessmentPick, setShowAssessmentPick] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -101,12 +108,51 @@ export default function IssueModal({
     setSuggestedMeasures(issue?.suggestedMeasures || '');
     setDeadline(issue?.deadline || '');
     setNeedAssessment(issue?.needAssessment ?? false);
-    setAssessmentAmount(issue?.assessmentAmount ? String(issue.assessmentAmount) : '');
+    const items = issue?.assessmentItems || [];
+    setAssessmentItems(items);
+    const sum = items.reduce((s, it) => s + (Number(it.amountYuan) || 0), 0);
+    setAssessmentAmount(
+      items.length
+        ? String(Math.round(sum * 100) / 100)
+        : issue?.assessmentAmount
+          ? String(issue.assessmentAmount)
+          : '',
+    );
     setAssessmentReason(issue?.assessmentReason || '');
     setAssessmentPayDeadline(issue?.assessmentPayDeadline || '');
     setUploads({});
     setErrors({});
+    setShowAssessmentPick(false);
   }, [open, issue]);
+
+  const applyAssessmentItems = (rows: ContractAssessmentAgreement[]) => {
+    const next: IssueAssessmentItemRef[] = rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      shortName: r.shortName,
+      assessmentType: r.assessmentType,
+      amountYuan: r.amountYuan,
+      detail: r.detail,
+      contractTypes: r.contractTypes,
+    }));
+    const sum = next.reduce((s, it) => s + (Number(it.amountYuan) || 0), 0);
+    setAssessmentItems(next);
+    setAssessmentAmount(next.length ? String(Math.round(sum * 100) / 100) : '');
+    setShowAssessmentPick(false);
+    setErrors((e) => {
+      const n = { ...e };
+      delete n.assessmentItems;
+      delete n.assessmentAmount;
+      return n;
+    });
+  };
+
+  const removeAssessmentItem = (id: string) => {
+    const next = assessmentItems.filter((it) => it.id !== id);
+    const sum = next.reduce((s, it) => s + (Number(it.amountYuan) || 0), 0);
+    setAssessmentItems(next);
+    setAssessmentAmount(next.length ? String(Math.round(sum * 100) / 100) : '');
+  };
 
   if (!open) return null;
 
@@ -129,17 +175,16 @@ export default function IssueModal({
       errs.deadline = '整改完成期限不得早于问题发现时间';
     }
     if (needAssessment) {
-      if (!assessmentAmount.trim()) errs.assessmentAmount = '请输入考核金额';
-      else if (!/^\d+(\.\d{1,2})?$/.test(assessmentAmount) || Number(assessmentAmount) <= 0) {
-        errs.assessmentAmount = '考核金额须为正数，最多两位小数';
+      if (assessmentItems.length === 0) errs.assessmentItems = '请从考核事项库中选择考核事项';
+      if (!assessmentAmount.trim() || Number(assessmentAmount) <= 0) {
+        errs.assessmentAmount = '请选择考核事项以自动带入考核金额';
       }
       if (!assessmentReason.trim()) errs.assessmentReason = '请输入考核原因';
       else if (assessmentReason.length > 500) errs.assessmentReason = '考核原因最多500字符';
       if (!assessmentPayDeadline) errs.assessmentPayDeadline = '请选择考核款缴纳截至时间';
     }
     attachConfigs.forEach((cfg) => {
-      const required = cfg.required || (needAssessment && cfg.docName === '考核通知单');
-      if (required && !(uploads[cfg.id] || []).length) {
+      if (cfg.required && !(uploads[cfg.id] || []).length) {
         errs[`attach_${cfg.id}`] = `请上传「${cfg.docName}」`;
       }
     });
@@ -165,6 +210,7 @@ export default function IssueModal({
       suggestedMeasures: suggestedMeasures.trim(),
       deadline,
       needAssessment,
+      assessmentItems: needAssessment ? assessmentItems : [],
       assessmentAmount: needAssessment ? Number(assessmentAmount) : 0,
       assessmentReason: needAssessment ? assessmentReason.trim() : '',
       assessmentPayDeadline: needAssessment ? assessmentPayDeadline : '',
@@ -317,7 +363,11 @@ export default function IssueModal({
             </div>
           </FormSection>
 
-          <FormSection title="考核信息" icon="ri-money-cny-circle-line" subtitle="是否考核为「是」时须填写考核金额、原因及缴纳截至时间">
+          <FormSection
+            title="考核信息"
+            icon="ri-money-cny-circle-line"
+            subtitle="是否考核为「是」时须从考核事项库选择事项；考核金额按所选事项自动合计"
+          >
             <div className={formRow2Cls}>
               <FormField label="是否考核" required>
                 <div className="flex items-center gap-6 h-[38px]">
@@ -338,6 +388,7 @@ export default function IssueModal({
                       checked={!needAssessment}
                       onChange={() => {
                         setNeedAssessment(false);
+                        setAssessmentItems([]);
                         setAssessmentAmount('');
                         setAssessmentReason('');
                         setAssessmentPayDeadline('');
@@ -350,16 +401,79 @@ export default function IssueModal({
               </FormField>
               {needAssessment && (
                 <>
+                  <FormField label="考核事项" required fullWidth error={errors.assessmentItems}>
+                    <div className="space-y-2">
+                      {!isView && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAssessmentPick(true)}
+                          className="px-3 py-1.5 text-sm text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer"
+                        >
+                          <i className="ri-add-line mr-1" />
+                          从考核库中选择
+                        </button>
+                      )}
+                      {assessmentItems.length === 0 ? (
+                        <p className="text-xs text-steel-400 py-2">尚未选择考核事项</p>
+                      ) : (
+                        <div className="overflow-x-auto border border-steel-200 rounded-lg">
+                          <table className="w-full text-sm min-w-[640px]">
+                            <thead className="bg-slate-50">
+                              <tr className="border-b border-steel-200">
+                                <th className="px-2 py-1.5 text-left text-xs font-semibold text-steel-600">编号</th>
+                                <th className="px-2 py-1.5 text-left text-xs font-semibold text-steel-600">考核事项</th>
+                                <th className="px-2 py-1.5 text-left text-xs font-semibold text-steel-600">考核类型</th>
+                                <th className="px-2 py-1.5 text-right text-xs font-semibold text-steel-600">金额（元）</th>
+                                {!isView && (
+                                  <th className="px-2 py-1.5 text-center text-xs font-semibold text-steel-600">操作</th>
+                                )}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {assessmentItems.map((row) => (
+                                <tr key={row.id} className="border-b border-slate-100">
+                                  <td className="px-2 py-1.5 font-mono whitespace-nowrap">{row.code}</td>
+                                  <td className="px-2 py-1.5 font-medium">{row.shortName}</td>
+                                  <td className="px-2 py-1.5">
+                                    <span
+                                      className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
+                                        assessmentTypeStyle[
+                                          row.assessmentType as keyof typeof assessmentTypeStyle
+                                        ] || 'bg-slate-50 text-slate-600 border border-slate-200'
+                                      }`}
+                                    >
+                                      {row.assessmentType}
+                                    </span>
+                                  </td>
+                                  <td className="px-2 py-1.5 text-right font-mono whitespace-nowrap">
+                                    {formatAssessmentAmount(row.amountYuan)}
+                                  </td>
+                                  {!isView && (
+                                    <td className="px-2 py-1.5 text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => removeAssessmentItem(row.id)}
+                                        className="text-sm text-red-600 hover:underline cursor-pointer"
+                                      >
+                                        删除
+                                      </button>
+                                    </td>
+                                  )}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </FormField>
                   <FormField label="考核金额(元)" required error={errors.assessmentAmount}>
                     <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      disabled={isView}
-                      value={assessmentAmount}
-                      onChange={(e) => setAssessmentAmount(e.target.value)}
-                      className={formInputCls(errors.assessmentAmount)}
-                      placeholder="请输入考核金额"
+                      type="text"
+                      readOnly
+                      value={assessmentAmount ? formatAssessmentAmount(Number(assessmentAmount)) : ''}
+                      className={formInputCls(errors.assessmentAmount, { readonly: true })}
+                      placeholder="选择考核事项后自动合计"
                     />
                   </FormField>
                   <FormField label="考核款缴纳截至时间" required error={errors.assessmentPayDeadline}>
@@ -385,7 +499,7 @@ export default function IssueModal({
                   </FormField>
                   <div className="md:col-span-2 flex items-start gap-1.5 px-3 py-2 rounded-md bg-amber-50 border border-amber-100 text-xs text-amber-800 leading-relaxed">
                     <i className="ri-information-line mt-0.5 shrink-0" />
-                    <span>{ASSESSMENT_AMOUNT_TIP}</span>
+                    <span>{isSafety ? ASSESSMENT_AMOUNT_TIP : QUALITY_ASSESSMENT_AMOUNT_TIP}</span>
                   </div>
                 </>
               )}
@@ -400,10 +514,8 @@ export default function IssueModal({
             sectionRef={(el) => {
               attachRef.current = el;
             }}
-            configs={attachConfigs.map((c) =>
-              needAssessment && c.docName === '考核通知单' ? { ...c, required: true } : c,
-            )}
-            sourceLabel={`依据项目档案配置 · 项目合同管理 · ${catLabel}问题新增`}
+            configs={attachConfigs}
+            sourceLabel={`${catLabel}问题新增所需附件`}
             readonly={isView}
           />
         </div>
@@ -469,6 +581,14 @@ export default function IssueModal({
           </div>
         </div>
       )}
+
+      <AssessmentSelectModal
+        open={showAssessmentPick}
+        contractType=""
+        selected={assessmentItems as ContractAssessmentAgreement[]}
+        onClose={() => setShowAssessmentPick(false)}
+        onConfirm={applyAssessmentItems}
+      />
     </div>
   );
 }

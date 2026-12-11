@@ -85,7 +85,7 @@ export default function CompletionApplyModal({
   if (!open || !project) return null;
 
   const isView = mode === 'view';
-  const title = mode === 'create' ? '竣工申请' : mode === 'edit' ? '修改竣工申请' : '竣工申请详情';
+  const title = mode === 'create' ? '竣工确认' : mode === 'edit' ? '修改竣工确认' : '竣工确认单';
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -122,13 +122,13 @@ export default function CompletionApplyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[110] flex items-start justify-center p-4 overflow-y-auto">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-white rounded-xl shadow-xl w-full max-w-[920px] my-6 overflow-hidden">
         <div className="px-6 py-4 border-b border-steel-200 flex items-center justify-between">
           <div>
             <h3 className="text-base font-semibold text-steel-800">{title}</h3>
-            <p className="text-xs text-steel-400 mt-0.5">项目交竣工申请信息填报与附件上传</p>
+            <p className="text-xs text-steel-400 mt-0.5">项目竣工确认信息填报与附件上传</p>
           </div>
           <button
             type="button"
@@ -198,7 +198,7 @@ export default function CompletionApplyModal({
               attachRef.current = el;
             }}
             configs={attachConfigs}
-            sourceLabel="依据项目档案配置 · 项目执行管理 · 项目竣工申请"
+            sourceLabel="依据项目档案配置 · 项目执行管理 · 项目竣工确认"
             readonly={isView}
           />
         </div>

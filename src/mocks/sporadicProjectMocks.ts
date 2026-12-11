@@ -324,7 +324,10 @@ export const sporadicIssueStatusMap: Record<SporadicIssueStatus, { label: string
 
 export interface SporadicAgreementRecord {
   id: string;
+  /** 零星协议单名称（历史字段名 declareName） */
   declareName: string;
+  /** 作业地点（手动输入，≤50字） */
+  workLocation?: string;
   /** 是否紧急抢修 */
   isUrgent: boolean;
   projectType: SporadicProjectType;
@@ -391,7 +394,7 @@ export interface SporadicAgreementRecord {
   lastReturnRejectReason?: string;
 }
 
-export const AGREEMENT_DECLARE_STORAGE_KEY = 'ng_sporadic_agreement_v9';
+export const AGREEMENT_DECLARE_STORAGE_KEY = 'ng_sporadic_agreement_v10';
 
 const SITE_IMAGE_CONFIG_ID = 'ac-sporadic-1';
 const PLAN_DOC_CONFIG_ID = 'ac-sporadic-plan-1';
@@ -532,6 +535,7 @@ export function emptyAgreementForm(): SporadicAgreementRecord {
   return {
     id: '',
     declareName: '',
+    workLocation: '',
     isUrgent: false,
     projectType: '土建',
     projectManager: '',
@@ -609,6 +613,7 @@ export function withAgreementFormFields(r: SporadicAgreementRecord): SporadicAgr
     supplierNo: r.supplierNo || fc?.supplierNo || '',
     supplierContact: r.supplierContact || fc?.contractorContact || '',
     supplierPhone: r.supplierPhone || fc?.contractorPhone || '',
+    workLocation: r.workLocation || `${r.submitUnit || '厂区'}作业现场`,
     leaderName: r.leaderName || '李副总',
     leaderId: r.leaderId || 'st-l1',
     projectManagerId: r.projectManagerId || staff?.id || '',

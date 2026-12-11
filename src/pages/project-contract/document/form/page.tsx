@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDocumentBasePath, useIsFrameworkContract } from '../useDocumentBasePath';
 import Layout from '@/components/feature/Layout';
 import { FormField, FormSection, formInputCls, formRow2Cls } from '@/components/feature/FormLayout';
 import AttachmentUploadSection, {
@@ -19,26 +20,35 @@ import {
   createEmptyContractDocument,
   calcFeePrepayRatioPercent,
   FEE_PREPAY_AMOUNT_FIELDS,
+  FEE_WARRANTY_RATIO_FIELDS,
   feeTaxRateOptions,
   formatCurrency,
+  formatOtherFeeRemarkOptions,
   generateContractFeeLines,
   getContractDocumentById,
+  OTHER_FEE_REMARK_OPTIONS,
+  parseOtherFeeRemarkOptions,
   quotationMethods,
   useDepts,
   type ContractDocument,
   type ContractFeeLine,
+  type ContractLaborPriceRow,
   type ContractParty,
   type PaymentConditionItem,
 } from '@/mocks/contractDocumentMocks';
 import DemandSelectModal, { type DemandSelectRow } from '../components/DemandSelectModal';
 import AssessmentSelectModal from '../components/AssessmentSelectModal';
+import LaborPriceSection from '../components/LaborPriceSection';
 import {
+  agreementsForContractType,
   assessmentTypeStyle,
   formatAssessmentAmount,
+  formatAssessmentContractTypes,
+  hydrateContractAssessmentAgreements,
   type ContractAssessmentAgreement,
 } from '@/mocks/assessmentItemMocks';
 
-const sections = [
+const baseSections = [
   { key: 'context', label: '项目信息' },
   { key: 'basic', label: '合同基本资料' },
   { key: 'fee', label: '合同费用概算' },
@@ -108,11 +118,21 @@ function PartyTable({
 
 export default function ContractDocumentFormPage() {
   const navigate = useNavigate();
+  const basePath = useDocumentBasePath();
+  const isFramework = useIsFrameworkContract();
   const [urlParams] = useSearchParams();
   const mode = urlParams.get('mode') || 'add';
   const contractId = urlParams.get('contractId') || '';
   const isEdit = mode === 'edit';
   const existingData = isEdit ? getContractDocumentById(contractId) : null;
+
+  const sections = useMemo(() => {
+    if (!isFramework) return baseSections;
+    const next = [...baseSections];
+    const feeIdx = next.findIndex((s) => s.key === 'fee');
+    next.splice(feeIdx + 1, 0, { key: 'labor', label: '用工价格' });
+    return next;
+  }, [isFramework]);
 
   const [formData, setFormData] = useState<ContractDocument>(() => {
     const base = existingData || createEmptyContractDocument();
@@ -121,13 +141,17 @@ export default function ContractDocumentFormPage() {
       progress: base.progressPayCondition,
       warranty: base.warrantyPayCondition,
     });
+    const assessmentAgreements = existingData
+      ? hydrateContractAssessmentAgreements(base.assessmentAgreements)
+      : agreementsForContractType(base.businessType);
     return {
       ...base,
       partyA: { ...base.partyA, contactPhone: base.partyA?.contactPhone || '' },
       partyB: { ...base.partyB, contactPhone: base.partyB?.contactPhone || '' },
       involvedStages: [...(base.involvedStages || [])],
+      laborPrices: [...(base.laborPrices || [])],
       paymentConditions,
-      assessmentAgreements: [...(base.assessmentAgreements || [])],
+      assessmentAgreements,
     };
   });
   const [feeLines, setFeeLines] = useState<ContractFeeLine[]>(
@@ -142,7 +166,9 @@ export default function ContractDocumentFormPage() {
   const [activeSection, setActiveSection] = useState('context');
   const [showDemandPick, setShowDemandPick] = useState(false);
   const [showAssessmentPick, setShowAssessmentPick] = useState(false);
+  const [assessmentCheckedIds, setAssessmentCheckedIds] = useState<string[]>([]);
   const [taxOpenRow, setTaxOpenRow] = useState<string | null>(null);
+  const [otherRemarkOpen, setOtherRemarkOpen] = useState(false);
 
   const attachConfigs = useMemo(() => getContractDocumentAttachmentConfigs(), []);
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -180,14 +206,16 @@ export default function ContractDocumentFormPage() {
         partyA: { ...existingData.partyA, contactPhone: existingData.partyA?.contactPhone || '' },
         partyB: { ...existingData.partyB, contactPhone: existingData.partyB?.contactPhone || '' },
         involvedStages: [...(existingData.involvedStages || [])],
+        laborPrices: [...(existingData.laborPrices || [])],
         paymentConditions,
-        assessmentAgreements: [...(existingData.assessmentAgreements || [])],
+        assessmentAgreements: hydrateContractAssessmentAgreements(existingData.assessmentAgreements),
       });
       setFeeLines(
         existingData.feeLines?.length
           ? normalizeContractFeeLines(existingData.feeLines)
           : generateContractFeeLines(existingData.contractAmount)
       );
+      setAssessmentCheckedIds([]);
       setUploads(buildDemoUploads(existingData));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,10 +280,18 @@ export default function ContractDocumentFormPage() {
     });
   };
 
+  const applyBusinessType = (businessType: string) => {
+    const rows = agreementsForContractType(businessType);
+    setFormData((prev) => ({ ...prev, businessType, assessmentAgreements: rows }));
+    setAssessmentCheckedIds([]);
+    showToast(`已按合同类型带入 ${rows.length} 项考核事项`);
+  };
+
   const applyAssessmentAgreements = (rows: ContractAssessmentAgreement[]) => {
     setFormData((prev) => ({ ...prev, assessmentAgreements: rows }));
+    setAssessmentCheckedIds([]);
     setShowAssessmentPick(false);
-    showToast(rows.length > 0 ? `已选择 ${rows.length} 项考核制度` : '已清空考核约定');
+    showToast(rows.length > 0 ? `已选择 ${rows.length} 项考核事项` : '已清空考核约定');
   };
 
   const removeAssessmentAgreement = (id: string) => {
@@ -263,6 +299,41 @@ export default function ContractDocumentFormPage() {
       ...prev,
       assessmentAgreements: (prev.assessmentAgreements || []).filter((a) => a.id !== id),
     }));
+    setAssessmentCheckedIds((prev) => prev.filter((x) => x !== id));
+  };
+
+  const assessmentRows = formData.assessmentAgreements || [];
+  const allAssessmentChecked =
+    assessmentRows.length > 0 && assessmentRows.every((r) => assessmentCheckedIds.includes(r.id));
+
+  const toggleAssessmentCheck = (id: string) => {
+    setAssessmentCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const toggleAllAssessmentCheck = () => {
+    if (allAssessmentChecked) {
+      setAssessmentCheckedIds([]);
+      return;
+    }
+    setAssessmentCheckedIds(assessmentRows.map((r) => r.id));
+  };
+
+  const batchRemoveAssessmentAgreements = () => {
+    if (assessmentCheckedIds.length === 0) {
+      showToast('请先勾选要删除的考核事项');
+      return;
+    }
+    const ok = window.confirm(`确认批量删除已选的 ${assessmentCheckedIds.length} 项考核事项？`);
+    if (!ok) return;
+    const idSet = new Set(assessmentCheckedIds);
+    setFormData((prev) => ({
+      ...prev,
+      assessmentAgreements: (prev.assessmentAgreements || []).filter((a) => !idSet.has(a.id)),
+    }));
+    setAssessmentCheckedIds([]);
+    showToast(`已批量删除 ${idSet.size} 项`);
   };
 
   const patchSuffix = (suffix: string) => {
@@ -303,6 +374,16 @@ export default function ContractDocumentFormPage() {
     patchFee(feeType, 'taxRates', has ? line.taxRates.filter((r) => r !== rate) : [...line.taxRates, rate]);
   };
 
+  const toggleOtherFeeRemark = (option: string) => {
+    const line = feeLines.find((l) => l.feeType === '其他费');
+    if (!line) return;
+    const selected = parseOtherFeeRemarkOptions(line.remark);
+    const next = selected.includes(option)
+      ? selected.filter((s) => s !== option)
+      : [...selected, option];
+    patchFee('其他费', 'remark', formatOtherFeeRemarkOptions(next));
+  };
+
   const applyDemand = ({ demand, project }: DemandSelectRow) => {
     const suffix = formData.contractNameSuffix || '';
     const lines = generateContractFeeLines(0, demand.demandAmount).map((l) => ({
@@ -323,7 +404,7 @@ export default function ContractDocumentFormPage() {
       applyDept: demand.demandDept || prev.applyDept,
       applyTime: demand.applyTime || prev.applyTime,
       contractName: buildContractFullName(project.name, suffix),
-      bidEvaluationDoc: `招标评定书(${demand.demandNo.replace(/\D/g, '') || '12341231'})`,
+      bidEvaluationDoc: `中标通知书(${demand.demandNo.replace(/\D/g, '') || '12341231'})`,
       bidBondAmount: Math.round(demand.demandAmount * 0.025 * 100) / 100,
       awardAmount: 0,
       quotationMethod: demand.quotationMethod || prev.quotationMethod || '',
@@ -359,7 +440,9 @@ export default function ContractDocumentFormPage() {
     if (feeTotals.contractAmount <= 0) e.fee = '合同金额合计须大于0';
     feeLines.forEach((l) => {
       if (l.contractAmount < 0) e[`fee_${l.feeType}`] = '合同金额不能为负';
-      else if (l.contractAmount > l.availableAmount + 1e-9) e[`fee_${l.feeType}`] = '不能大于可用金额';
+      else if (!isFramework && l.contractAmount > l.availableAmount + 1e-9) {
+        e[`fee_${l.feeType}`] = '不能大于可用金额';
+      }
     });
     if (!formData.partyA.companyName.trim()) e.partyA = '请完善甲方企业名称';
     if (!formData.partyB.companyName.trim()) e.partyB = '请完善乙方企业名称';
@@ -394,8 +477,8 @@ export default function ContractDocumentFormPage() {
     }
     showToast(isEdit ? '提交成功，已更新合同资料' : '提交成功，已推送至法务系统审核');
     setTimeout(() => {
-      if (isEdit && contractId) navigate(`/project-contract/document/detail?contractId=${contractId}`);
-      else navigate('/project-contract/document');
+      if (isEdit && contractId) navigate(`${basePath}/detail?contractId=${contractId}`);
+      else navigate(basePath);
     }, 1200);
   };
 
@@ -439,7 +522,7 @@ export default function ContractDocumentFormPage() {
               {isEdit && contractId && (
                 <button
                   type="button"
-                  onClick={() => navigate(`/project-contract/document/detail?contractId=${contractId}`)}
+                  onClick={() => navigate(`${basePath}/detail?contractId=${contractId}`)}
                   className="px-3 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap"
                 >
                   查看详情
@@ -447,7 +530,7 @@ export default function ContractDocumentFormPage() {
               )}
               <button
                 type="button"
-                onClick={() => navigate('/project-contract/document')}
+                onClick={() => navigate(basePath)}
                 className="px-4 py-1.5 text-sm text-steel-600 border border-steel-300 rounded-md hover:bg-slate-50 cursor-pointer"
               >
                 取消
@@ -478,11 +561,15 @@ export default function ContractDocumentFormPage() {
           >
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-8 gap-y-3 text-sm">
               {[
-                ['项目名称', formData.projectName],
-                ['立项号', formData.approvalNo],
-                ['项目提报单位', formData.reportUnit],
-                ['实施主管部门', formData.implementUnit],
-                ['项目负责人', formData.projectManager],
+                ...(!isFramework
+                  ? ([
+                      ['项目名称', formData.projectName],
+                      ['立项号', formData.approvalNo],
+                      ['项目提报单位', formData.reportUnit],
+                      ['实施主管部门', formData.implementUnit],
+                      ['项目负责人', formData.projectManager],
+                    ] as [string, string][])
+                  : []),
                 ['申请人', formData.applicant],
                 ['申请部门', formData.applyDept],
                 ['申请时间', formData.applyTime],
@@ -560,8 +647,8 @@ export default function ContractDocumentFormPage() {
                 <FormField label="合同类型">
                   <select
                     value={formData.businessType}
-                    onChange={(e) => patch('businessType', e.target.value)}
-                    className={formInputCls()}
+                    onChange={(e) => applyBusinessType(e.target.value)}
+                    className={formInputCls() + ' cursor-pointer'}
                   >
                     {contractBusinessTypes.map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -580,27 +667,29 @@ export default function ContractDocumentFormPage() {
                     ))}
                   </select>
                 </FormField>
-                <FormField label="涉及阶段" fullWidth>
-                  <div className="flex flex-wrap items-center gap-5 py-1.5">
-                    {CONTRACT_INVOLVED_STAGES.map((stage) => {
-                      const checked = (formData.involvedStages || []).includes(stage);
-                      return (
-                        <label
-                          key={stage}
-                          className="inline-flex items-center gap-2 text-sm text-steel-700 cursor-pointer select-none"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleInvolvedStage(stage)}
-                            className="w-4 h-4 rounded border-steel-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
-                          />
-                          {stage}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </FormField>
+                {!isFramework && (
+                  <FormField label="涉及阶段" fullWidth>
+                    <div className="flex flex-wrap items-center gap-5 py-1.5">
+                      {CONTRACT_INVOLVED_STAGES.map((stage) => {
+                        const checked = (formData.involvedStages || []).includes(stage);
+                        return (
+                          <label
+                            key={stage}
+                            className="inline-flex items-center gap-2 text-sm text-steel-700 cursor-pointer select-none"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleInvolvedStage(stage)}
+                              className="w-4 h-4 rounded border-steel-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                            />
+                            {stage}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </FormField>
+                )}
                 <FormField label="合同计划开工时间" required error={errors.planStartDate}>
                   <input
                     type="date"
@@ -676,7 +765,7 @@ export default function ContractDocumentFormPage() {
                     ))}
                   </select>
                 </FormField>
-                <FormField label="招标评定书">
+                <FormField label="中标通知书">
                   <input
                     type="text"
                     value={formData.bidEvaluationDoc || '—'}
@@ -705,14 +794,21 @@ export default function ContractDocumentFormPage() {
             >
               {errors.fee && <p className="px-5 pt-3 text-xs text-red-500">{errors.fee}</p>}
               <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[1100px]">
+                <table className={`w-full text-sm ${isFramework ? 'min-w-[980px]' : 'min-w-[1240px]'}`}>
                   <thead>
                     <tr className="bg-slate-50 text-xs text-steel-600 border-b border-steel-200">
                       <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">费用名称</th>
-                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">项目实际金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">可用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">当前需求占用金额(元)</th>
+                      <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap min-w-[160px]">备注</th>
+                      {!isFramework && (
+                        <>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">项目实际金额(元)</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">占用金额(元)</th>
+                          <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">可用金额(元)</th>
+                        </>
+                      )}
+                      <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                        {isFramework ? '需求金额(元)' : '当前需求占用金额(元)'}
+                      </th>
                       <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">合同金额(元)</th>
                       <th className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">税率(多选)</th>
                       <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">不含税金额(元)</th>
@@ -722,9 +818,59 @@ export default function ContractDocumentFormPage() {
                     {feeLines.map((line) => (
                       <tr key={line.feeType} className="border-b border-slate-100">
                         <td className="px-3 py-2 text-steel-700 whitespace-nowrap">{line.feeType}</td>
-                        <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.projectActualAmount)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.occupiedAmount)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-emerald-700">{formatCurrency(line.availableAmount)}</td>
+                        <td className="px-3 py-2 relative">
+                          {line.feeType === '其他费' ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setOtherRemarkOpen((v) => !v)}
+                                className="w-full min-w-[160px] px-2 py-1.5 text-left text-sm border border-steel-200 rounded-md bg-white hover:bg-slate-50 cursor-pointer"
+                              >
+                                {parseOtherFeeRemarkOptions(line.remark).length
+                                  ? parseOtherFeeRemarkOptions(line.remark).join('、')
+                                  : '请选择（可多选）'}
+                              </button>
+                              {otherRemarkOpen && (
+                                <div className="absolute z-20 mt-1 w-44 bg-white border border-steel-200 rounded-md shadow-lg p-2 space-y-1">
+                                  {OTHER_FEE_REMARK_OPTIONS.map((opt) => {
+                                    const checked = parseOtherFeeRemarkOptions(line.remark).includes(opt);
+                                    return (
+                                      <label
+                                        key={opt}
+                                        className="flex items-center gap-2 text-sm text-steel-700 cursor-pointer px-1 py-0.5 hover:bg-slate-50 rounded"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={() => toggleOtherFeeRemark(opt)}
+                                        />
+                                        {opt}
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <input
+                              type="text"
+                              value={line.remark || ''}
+                              maxLength={20}
+                              onChange={(e) =>
+                                patchFee(line.feeType, 'remark', e.target.value.slice(0, 20))
+                              }
+                              className={formInputCls()}
+                              placeholder="请输入当前费用包含的细项"
+                            />
+                          )}
+                        </td>
+                        {!isFramework && (
+                          <>
+                            <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.projectActualAmount)}</td>
+                            <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.occupiedAmount)}</td>
+                            <td className="px-3 py-2 text-right font-mono text-emerald-700">{formatCurrency(line.availableAmount)}</td>
+                          </>
+                        )}
                         <td className="px-3 py-2 text-right font-mono text-steel-600">{formatCurrency(line.currentDemandOccupied)}</td>
                         <td className="px-3 py-2">
                           <input
@@ -765,7 +911,7 @@ export default function ContractDocumentFormPage() {
                     ))}
                     <tr className="bg-slate-50 font-medium">
                       <td className="px-3 py-2.5 text-steel-800">合计</td>
-                      <td colSpan={4} />
+                      <td colSpan={isFramework ? 2 : 5} />
                       <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.contractAmount)}</td>
                       <td />
                       <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.amountExclTax)}</td>
@@ -775,6 +921,18 @@ export default function ContractDocumentFormPage() {
               </div>
             </FormSection>
           </div>
+
+          {isFramework && (
+            <LaborPriceSection
+              rows={formData.laborPrices || []}
+              onChange={(next: ContractLaborPriceRow[]) =>
+                setFormData((prev) => ({ ...prev, laborPrices: next }))
+              }
+              sectionRef={(el) => {
+                sectionRefs.current.labor = el;
+              }}
+            />
+          )}
 
           <div ref={(el) => { sectionRefs.current.payment = el; }} data-section="payment">
             <FormSection
@@ -813,6 +971,32 @@ export default function ContractDocumentFormPage() {
                             </FormField>
                           );
                         })}
+                      </div>
+                    )}
+                    {item.id === 'pc-performance' && (
+                      <div className={formRow2Cls}>
+                        {FEE_WARRANTY_RATIO_FIELDS.map((f) => (
+                          <FormField key={f.key} label={f.label}>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                step="0.01"
+                                value={formData[f.key] || ''}
+                                onChange={(e) =>
+                                  patch(
+                                    f.key,
+                                    e.target.value === '' ? 0 : Number(e.target.value) || 0,
+                                  )
+                                }
+                                placeholder="请输入"
+                                className={`${formInputCls()} flex-1 min-w-0`}
+                              />
+                              <span className="text-sm text-steel-500 shrink-0">%</span>
+                            </div>
+                          </FormField>
+                        ))}
                       </div>
                     )}
                     <FormField label={item.title} fullWidth topAlign>
@@ -856,45 +1040,77 @@ export default function ContractDocumentFormPage() {
             <FormSection
               title="合同考核约定"
               icon="ri-file-warning-line"
-              subtitle="从考核事项管理中多选制度；可删除已选项"
+              subtitle="按当前合同类型自动带入考核事项；可勾选批量删除，或从考核库中选择"
             >
-              <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
                 <p className="text-xs text-steel-400">
-                  已选 {(formData.assessmentAgreements || []).length} 项
+                  已绑定 {assessmentRows.length} 项 · 合同类型：
+                  {formData.businessType || '—'}
+                  {assessmentCheckedIds.length > 0 && (
+                    <span className="ml-2 text-sky-600">已勾选 {assessmentCheckedIds.length} 项</span>
+                  )}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowAssessmentPick(true)}
-                  className="px-3 py-1.5 text-sm text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer"
-                >
-                  <i className="ri-add-line mr-1" />
-                  新增
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={batchRemoveAssessmentAgreements}
+                    disabled={assessmentCheckedIds.length === 0}
+                    className="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <i className="ri-delete-bin-line mr-1" />
+                    批量删除
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssessmentPick(true)}
+                    className="px-3 py-1.5 text-sm text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer"
+                  >
+                    <i className="ri-add-line mr-1" />
+                    从考核库中选择
+                  </button>
+                </div>
               </div>
               <div className="overflow-x-auto border border-steel-200 rounded-lg">
-                <table className="w-full text-sm min-w-[960px]">
+                <table className="w-full text-sm min-w-[1000px]">
                   <thead className="bg-slate-50">
                     <tr className="border-b border-steel-200">
+                      <th className="px-3 py-2 text-center w-10">
+                        <input
+                          type="checkbox"
+                          checked={allAssessmentChecked}
+                          onChange={toggleAllAssessmentCheck}
+                          className="cursor-pointer"
+                          disabled={assessmentRows.length === 0}
+                        />
+                      </th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600 w-14">序号</th>
-                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">制度编号</th>
-                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核制度简称</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">编号</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核事项</th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核类型</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">合同类型</th>
                       <th className="px-3 py-2 text-right text-xs font-semibold text-steel-600">考核金额（元）</th>
-                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">部门</th>
-                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">制度详情</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核事项详情</th>
                       <th className="px-3 py-2 text-center text-xs font-semibold text-steel-600">操作</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(formData.assessmentAgreements || []).length === 0 ? (
+                    {assessmentRows.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-3 py-8 text-center text-sm text-steel-400">
-                          暂无考核约定，请点击「新增」从制度库选择
+                        <td colSpan={9} className="px-3 py-8 text-center text-sm text-steel-400">
+                          暂无考核约定，可切换合同类型自动带入，或点击「从考核库中选择」
                         </td>
                       </tr>
                     ) : (
-                      (formData.assessmentAgreements || []).map((row, idx) => (
+                      assessmentRows.map((row, idx) => (
                         <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={assessmentCheckedIds.includes(row.id)}
+                              onChange={() => toggleAssessmentCheck(row.id)}
+                              className="cursor-pointer"
+                            />
+                          </td>
                           <td className="px-3 py-2 text-steel-500">{idx + 1}</td>
                           <td className="px-3 py-2 font-mono whitespace-nowrap">{row.code}</td>
                           <td className="px-3 py-2 font-medium">{row.shortName}</td>
@@ -907,11 +1123,18 @@ export default function ContractDocumentFormPage() {
                               {row.assessmentType}
                             </span>
                           </td>
+                          <td className="px-3 py-2 text-steel-600 max-w-[160px]">
+                            <span
+                              className="line-clamp-2"
+                              title={(row.contractTypes || []).join('、')}
+                            >
+                              {formatAssessmentContractTypes(row.contractTypes)}
+                            </span>
+                          </td>
                           <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
                             {formatAssessmentAmount(row.amountYuan)}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap">{row.department}</td>
-                          <td className="px-3 py-2 max-w-[240px]">
+                          <td className="px-3 py-2 max-w-[220px]">
                             <span className="line-clamp-2" title={row.detail}>
                               {row.detail}
                             </span>
@@ -999,6 +1222,7 @@ export default function ContractDocumentFormPage() {
 
       <AssessmentSelectModal
         open={showAssessmentPick}
+        contractType={formData.businessType}
         selected={(formData.assessmentAgreements || []) as ContractAssessmentAgreement[]}
         onClose={() => setShowAssessmentPick(false)}
         onConfirm={applyAssessmentAgreements}

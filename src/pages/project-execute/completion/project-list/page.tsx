@@ -1,21 +1,39 @@
 ﻿import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
+import { initiationOverviewRecords } from '@/mocks/initiationOverviewMocks';
+import { initiationMajorTypeFormPath, type ProjectMajorType } from '@/mocks/projectPlans';
 import CompletionApplyModal, {
   type CompletionModalMode,
 } from '../components/CompletionApplyModal';
+import CompletionHistoryModal from '../components/CompletionHistoryModal';
 import {
   canApplyCompletion,
+  canModifyCompletion,
   formatContractCompleteRatio,
   getCompletionApplicationByProjectId,
+  getCompletionHistoriesByProjectId,
   nowApplyTime,
   projectCompletionList,
   projectRunStatusMap,
   upsertCompletionApplication,
   type ProjectCompletionApplication,
+  type ProjectCompletionHistoryRecord,
   type ProjectCompletionItem,
 } from '@/mocks/projectCompletionMocks';
 
+function resolveInitiationFormPath(project: ProjectCompletionItem) {
+  const byNo = initiationOverviewRecords.find((r) => r.approvalNo === project.approvalNo);
+  const byName = initiationOverviewRecords.find((r) => r.projectName === project.projectName);
+  const ov = byNo || byName || initiationOverviewRecords[0];
+  const major = (ov?.projectMajorType || '技改') as ProjectMajorType;
+  const base = initiationMajorTypeFormPath[major] || initiationMajorTypeFormPath['技改'];
+  const id = ov?.linkedPlanId || '4';
+  return `${base}?id=${id}`;
+}
+
 export default function CompletionProjectListPage() {
+  const navigate = useNavigate();
   const [records, setRecords] = useState<ProjectCompletionItem[]>(() => [...projectCompletionList]);
   const [keyword, setKeyword] = useState('');
   const [runStatus, setRunStatus] = useState('');
@@ -29,7 +47,9 @@ export default function CompletionProjectListPage() {
   const [modalMode, setModalMode] = useState<CompletionModalMode>('create');
   const [activeProject, setActiveProject] = useState<ProjectCompletionItem | null>(null);
   const [activeApp, setActiveApp] = useState<ProjectCompletionApplication | null>(null);
-  const [, setAppTick] = useState(0);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRows, setHistoryRows] = useState<ProjectCompletionHistoryRecord[]>([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -67,14 +87,9 @@ export default function CompletionProjectListPage() {
     }
   };
 
-  const refreshApp = (projectId: string) => {
-    setActiveApp(getCompletionApplicationByProjectId(projectId) || null);
-    setAppTick((t) => t + 1);
-  };
-
-  const openApply = (p: ProjectCompletionItem) => {
+  const openConfirm = (p: ProjectCompletionItem) => {
     if (!canApplyCompletion(p)) {
-      showToast(p.runStatus === '终止' ? '项目已终止，不可发起竣工申请' : '项目已竣工，不可重复申请');
+      showToast(p.runStatus === '终止' ? '项目已终止，不可发起竣工确认' : '项目已竣工，请点击「修改」');
       return;
     }
     setActiveProject(p);
@@ -83,16 +98,31 @@ export default function CompletionProjectListPage() {
     setModalOpen(true);
   };
 
-  const openDetail = (p: ProjectCompletionItem) => {
+  const openModify = (p: ProjectCompletionItem) => {
+    if (!canModifyCompletion(p)) {
+      showToast(p.runStatus === '终止' ? '项目已终止，不可修改' : '请先完成竣工确认');
+      return;
+    }
     const app = getCompletionApplicationByProjectId(p.id);
     if (!app) {
-      showToast('该项目暂无竣工申请记录');
+      showToast('未找到竣工确认单，请重新确认');
       return;
     }
     setActiveProject(p);
     setActiveApp(app);
-    setModalMode('view');
+    setModalMode('edit');
     setModalOpen(true);
+  };
+
+  const openHistory = (p: ProjectCompletionItem) => {
+    const rows = getCompletionHistoriesByProjectId(p.id);
+    if (rows.length === 0) {
+      showToast('该项目暂无竣工确认记录');
+      return;
+    }
+    setActiveProject(p);
+    setHistoryRows(rows);
+    setHistoryOpen(true);
   };
 
   const handleSubmit = (data: {
@@ -105,6 +135,7 @@ export default function CompletionProjectListPage() {
   }) => {
     if (!activeProject) return;
     const existing = getCompletionApplicationByProjectId(activeProject.id);
+    const action = modalMode === 'edit' || existing ? '修改' : '提交';
     const app: ProjectCompletionApplication = {
       id: existing?.id || `pca-${activeProject.id}`,
       projectId: activeProject.id,
@@ -121,7 +152,7 @@ export default function CompletionProjectListPage() {
       attachments: data.attachments,
       status: '已竣工',
     };
-    upsertCompletionApplication(app);
+    upsertCompletionApplication(app, { operator: data.applicant, action });
     setRecords((prev) =>
       prev.map((r) =>
         r.id === activeProject.id
@@ -130,7 +161,7 @@ export default function CompletionProjectListPage() {
       ),
     );
     setModalOpen(false);
-    showToast(modalMode === 'edit' ? '竣工申请已修改' : '竣工申请已提交');
+    showToast(action === '修改' ? '竣工确认已修改' : '竣工确认已提交');
   };
 
   const thCls = 'px-3 py-2.5 text-left text-xs font-semibold text-steel-600 whitespace-nowrap';
@@ -140,8 +171,8 @@ export default function CompletionProjectListPage() {
     <Layout>
       <div className="bg-white rounded-lg border border-steel-200 p-5 space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">项目交竣工申请</h1>
-          <p className="text-xs text-steel-400 mt-0.5">按项目发起竣工申请、查看与修改竣工资料</p>
+          <h1 className="text-lg font-semibold text-steel-900">项目竣工确认</h1>
+          <p className="text-xs text-steel-400 mt-0.5">按项目发起竣工确认、修改确认单并查看历次竣工详情</p>
         </div>
 
         <div className="rounded-lg border border-steel-200 bg-slate-50/60 p-4">
@@ -237,7 +268,8 @@ export default function CompletionProjectListPage() {
             <tbody>
               {paginated.map((p, idx) => {
                 const st = projectRunStatusMap[p.runStatus];
-                const canApply = canApplyCompletion(p);
+                const canConfirm = canApplyCompletion(p);
+                const canModify = canModifyCompletion(p);
                 return (
                   <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className={`${tdCls} text-steel-500`}>{(page - 1) * pageSize + idx + 1}</td>
@@ -245,8 +277,9 @@ export default function CompletionProjectListPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
-                          onClick={() => openDetail(p)}
+                          onClick={() => navigate(resolveInitiationFormPath(p))}
                           className="text-sky-600 hover:underline cursor-pointer font-medium text-left"
+                          title="跳转项目立项申请详情"
                         >
                           {p.projectName}
                         </button>
@@ -281,24 +314,34 @@ export default function CompletionProjectListPage() {
                     </td>
                     <td className={`${tdCls} text-center`}>
                       <div className="inline-flex items-center gap-3">
+                        {canModify ? (
+                          <button
+                            type="button"
+                            onClick={() => openModify(p)}
+                            className="text-sm text-sky-600 hover:underline cursor-pointer"
+                          >
+                            修改
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canConfirm}
+                            onClick={() => openConfirm(p)}
+                            className={`text-sm cursor-pointer ${
+                              canConfirm
+                                ? 'text-sky-600 hover:underline'
+                                : 'text-steel-300 cursor-not-allowed'
+                            }`}
+                          >
+                            竣工确认
+                          </button>
+                        )}
                         <button
                           type="button"
-                          disabled={!canApply}
-                          onClick={() => openApply(p)}
-                          className={`text-sm cursor-pointer ${
-                            canApply
-                              ? 'text-sky-600 hover:underline'
-                              : 'text-steel-300 cursor-not-allowed'
-                          }`}
-                        >
-                          竣工申请
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openDetail(p)}
+                          onClick={() => openHistory(p)}
                           className="text-sm text-sky-600 hover:underline cursor-pointer"
                         >
-                          详情
+                          竣工详情
                         </button>
                       </div>
                     </td>
@@ -341,14 +384,13 @@ export default function CompletionProjectListPage() {
         application={activeApp}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
-        onEdit={
-          modalMode === 'view' && activeProject && activeProject.runStatus !== '终止'
-            ? () => {
-                if (activeProject) refreshApp(activeProject.id);
-                setModalMode('edit');
-              }
-            : undefined
-        }
+      />
+
+      <CompletionHistoryModal
+        open={historyOpen}
+        project={activeProject}
+        histories={historyRows}
+        onClose={() => setHistoryOpen(false)}
       />
 
       {toast && (

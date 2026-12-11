@@ -3,12 +3,22 @@ import {
   contractDocuments,
   getContractDocumentById,
 } from '@/mocks/contractDocumentMocks';
+import { loadAssessmentItems, type AssessmentItem } from '@/mocks/assessmentItemMocks';
 
 /** 考核类型（原「考核来源」） */
 export type BreachAssessmentType = '管理' | '进度' | '质量' | '安全';
 
 /** 考核款缴纳状态 */
 export type BreachPaymentStatus = '未缴纳' | '已缴纳';
+
+/** 考核单关联的考核事项（质量/安全检查等界面所选） */
+export interface BreachAssessmentItemRef {
+  id: string;
+  code: string;
+  shortName: string;
+  assessmentType: string;
+  amountYuan: number;
+}
 
 export interface BreachAssessment {
   id: string;
@@ -26,8 +36,10 @@ export interface BreachAssessment {
   /** 考核日期 YYYY-MM-DD */
   assessDate: string;
   reason: string;
-  /** 考核金额（元） */
+  /** 考核金额（元）= 所选考核事项金额合计 */
   amountYuan: number;
+  /** 质量/安全检查等界面选择的考核事项 */
+  assessmentItems: BreachAssessmentItemRef[];
   /** 考核款缴纳截至时间 */
   payDeadline: string;
   /** 考核款缴纳状态 */
@@ -47,7 +59,8 @@ export const breachAssessmentTypes: BreachAssessmentType[] = ['管理', '进度'
 /** @deprecated 使用 breachAssessmentTypes */
 export const breachAssessmentSources = breachAssessmentTypes;
 
-export const BREACH_STORAGE_KEY = 'pms_contract_breach_v2';
+/** v3：补考核事项明细，需提升版本使本地缓存失效 */
+export const BREACH_STORAGE_KEY = 'pms_contract_breach_v3';
 
 const assessors = ['张明远', '李建国', '王芳', '赵强', '陈安环', '刘质检', '周进度'];
 const assessDepts = ['工程管理部', '安全环保部', '质量部', '项目部', '制造部'];
@@ -74,6 +87,31 @@ const reasonByType: Record<BreachAssessmentType, string[]> = {
   ],
 };
 
+function toItemRef(item: AssessmentItem): BreachAssessmentItemRef {
+  return {
+    id: item.id,
+    code: item.code,
+    shortName: item.shortName,
+    assessmentType: item.assessmentType,
+    amountYuan: Number(item.amountYuan) || 0,
+  };
+}
+
+/** 按考核类型从考核事项库挑选 1～2 条演示事项 */
+function pickAssessmentItems(
+  assessmentType: BreachAssessmentType,
+  seed: number,
+): BreachAssessmentItemRef[] {
+  const lib = loadAssessmentItems().filter((it) => it.assessmentType === assessmentType);
+  const pool = lib.length > 0 ? lib : loadAssessmentItems();
+  if (pool.length === 0) return [];
+  const first = pool[seed % pool.length];
+  if (seed % 3 === 0 || pool.length === 1) return [toItemRef(first)];
+  const second = pool[(seed + 1) % pool.length];
+  if (second.id === first.id) return [toItemRef(first)];
+  return [toItemRef(first), toItemRef(second)];
+}
+
 function buildAssessments(): BreachAssessment[] {
   const list: BreachAssessment[] = [];
   let seq = 1;
@@ -85,14 +123,8 @@ function buildAssessments(): BreachAssessment[] {
     for (let i = 0; i < count; i++) {
       const assessmentType = breachAssessmentTypes[(ci + i) % breachAssessmentTypes.length];
       const reasons = reasonByType[assessmentType];
-      const amount =
-        assessmentType === '安全'
-          ? [5000, 12000, 20000, 55000][i % 4]
-          : assessmentType === '质量'
-            ? [8000, 15000, 30000, 60000][i % 4]
-            : assessmentType === '管理'
-              ? [4000, 9000, 18000, 35000][i % 4]
-              : [3000, 10000, 25000, 40000][i % 4];
+      const assessmentItems = pickAssessmentItems(assessmentType, ci + i + seq);
+      const amount = assessmentItems.reduce((sum, it) => sum + it.amountYuan, 0) || 5000;
       const day = String(1 + ((ci + i * 3) % 28)).padStart(2, '0');
       const month = String(1 + ((ci + i) % 9)).padStart(2, '0');
       const assessDate = `2026-${month}-${day}`;
@@ -110,6 +142,7 @@ function buildAssessments(): BreachAssessment[] {
         assessDate,
         reason: reasons[i % reasons.length],
         amountYuan: amount,
+        assessmentItems,
         payDeadline: `2026-${String(Math.min(12, Number(month) + 1)).padStart(2, '0')}-${day}`,
         paymentStatus: paid ? '已缴纳' : '未缴纳',
         detail: `依据合同违约条款及${assessmentType}管理规定发起考核，要求责任单位限期整改并缴纳考核款。`,
@@ -136,12 +169,19 @@ const seedAssessments = buildAssessments();
 
 function normalizeRow(row: BreachAssessment): BreachAssessment {
   const assessmentType = (row.assessmentType || row.source || '管理') as BreachAssessmentType;
+  const assessmentItems = Array.isArray(row.assessmentItems) ? row.assessmentItems : [];
+  const amountYuan =
+    assessmentItems.length > 0
+      ? assessmentItems.reduce((sum, it) => sum + (Number(it.amountYuan) || 0), 0)
+      : Number(row.amountYuan) || 0;
   return {
     ...row,
     assessmentType,
     source: assessmentType,
     assessDept: row.assessDept || '工程管理部',
     assessDate: row.assessDate || (row.assessTime || '').slice(0, 10),
+    amountYuan,
+    assessmentItems,
     payDeadline: row.payDeadline || '',
     paymentStatus: row.paymentStatus || '未缴纳',
     attachments: Array.isArray(row.attachments) ? row.attachments : [],

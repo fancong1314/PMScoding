@@ -222,6 +222,7 @@ export default function MemberListPage() {
     building: '',
     createDate: '',
     needApprovalPermit: '是',
+    hasHeadquarters: '否',
   };
 
   const handleExport = () => {
@@ -410,6 +411,10 @@ export default function MemberListPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-steel-500">是否报批报建</span>
                     <span className="text-sm text-steel-700">{projectFromUrl.needApprovalPermit}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-steel-500">是否成立指挥部</span>
+                    <span className="text-sm text-steel-700">{projectFromUrl.hasHeadquarters || '—'}</span>
                   </div>
                 </>
               )}

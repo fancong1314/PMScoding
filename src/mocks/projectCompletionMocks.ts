@@ -1,4 +1,4 @@
-/** 项目交竣工申请 — 项目列表与竣工申请演示数据 */
+/** 项目竣工确认 — 项目列表与竣工确认演示数据 */
 
 export type ProjectRunStatus = '正常' | '暂停' | '终止';
 export type ProjectCompletionStatus = '' | '已竣工';
@@ -41,6 +41,20 @@ export interface ProjectCompletionApplication {
   /** 附件：configId -> 文件名列表 */
   attachments: Record<string, string[]>;
   status: '草稿' | '已提交' | '已竣工';
+}
+
+/** 每次竣工确认/修改的历史快照 */
+export interface ProjectCompletionHistoryRecord {
+  id: string;
+  projectId: string;
+  /** 操作人 */
+  operator: string;
+  /** 操作时间 */
+  operateTime: string;
+  /** 操作类型 */
+  action: '提交' | '修改';
+  /** 竣工详情单快照 */
+  snapshot: ProjectCompletionApplication;
 }
 
 export const projectRunStatusMap: Record<
@@ -264,6 +278,60 @@ export let projectCompletionApplications: ProjectCompletionApplication[] = [
   },
 ];
 
+/** 竣工确认操作历史（演示，按项目归档） */
+export let projectCompletionHistories: ProjectCompletionHistoryRecord[] = [
+  {
+    id: 'pch-003-1',
+    projectId: 'pcp-003',
+    operator: '小明',
+    operateTime: '2021-11-20 14:30:00',
+    action: '提交',
+    snapshot: { ...projectCompletionApplications[0] },
+  },
+  {
+    id: 'pch-003-2',
+    projectId: 'pcp-003',
+    operator: '小明',
+    operateTime: '2021-11-21 10:15:00',
+    action: '修改',
+    snapshot: {
+      ...projectCompletionApplications[0],
+      completeDesc: '项目建设内容已全部完成，功能验收通过，资料齐全，申请项目竣工。（已补充验收纪要）',
+      remark: '请按档案要求归档竣工资料；补充验收纪要已上传。',
+      applyTime: '2021-11-21 10:15:00',
+    },
+  },
+  {
+    id: 'pch-004-1',
+    projectId: 'pcp-004',
+    operator: '小明',
+    operateTime: '2021-11-18 09:20:00',
+    action: '提交',
+    snapshot: { ...projectCompletionApplications[1] },
+  },
+  {
+    id: 'pch-007-1',
+    projectId: 'pcp-007',
+    operator: '王芳',
+    operateTime: '2026-03-18 16:05:00',
+    action: '提交',
+    snapshot: { ...projectCompletionApplications[2] },
+  },
+  {
+    id: 'pch-007-2',
+    projectId: 'pcp-007',
+    operator: '王芳',
+    operateTime: '2026-03-19 11:40:00',
+    action: '修改',
+    snapshot: {
+      ...projectCompletionApplications[2],
+      completeDesc: '智能化改造已完成热负荷试车，性能指标达标，申请竣工；热试报告已更新。',
+      applyTime: '2026-03-19 11:40:00',
+      remark: '附热试报告（修订版）。',
+    },
+  },
+];
+
 export function getProjectCompletionById(id: string) {
   return projectCompletionList.find((p) => p.id === id);
 }
@@ -272,10 +340,23 @@ export function getCompletionApplicationByProjectId(projectId: string) {
   return projectCompletionApplications.find((a) => a.projectId === projectId);
 }
 
+export function getCompletionHistoriesByProjectId(projectId: string) {
+  return projectCompletionHistories
+    .filter((h) => h.projectId === projectId)
+    .sort((a, b) => b.operateTime.localeCompare(a.operateTime));
+}
+
+/** 未竣工且未终止：可发起竣工确认 */
 export function canApplyCompletion(p: ProjectCompletionItem) {
   if (p.runStatus === '终止') return false;
   if (p.completionStatus === '已竣工') return false;
   return true;
+}
+
+/** 已竣工且未终止：可修改竣工确认单 */
+export function canModifyCompletion(p: ProjectCompletionItem) {
+  if (p.runStatus === '终止') return false;
+  return p.completionStatus === '已竣工';
 }
 
 export function formatContractCompleteRatio(completed: number, total: number) {
@@ -286,9 +367,13 @@ export function formatAmountYuan(n: number) {
   return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export function upsertCompletionApplication(app: ProjectCompletionApplication) {
+export function upsertCompletionApplication(
+  app: ProjectCompletionApplication,
+  opts?: { operator?: string; action?: '提交' | '修改' },
+) {
   const idx = projectCompletionApplications.findIndex((a) => a.projectId === app.projectId);
-  if (idx >= 0) {
+  const isUpdate = idx >= 0;
+  if (isUpdate) {
     projectCompletionApplications = [
       ...projectCompletionApplications.slice(0, idx),
       app,
@@ -305,6 +390,17 @@ export function upsertCompletionApplication(app: ProjectCompletionApplication) {
       projectCompleteDate: app.completeDate,
     };
   }
+
+  const action = opts?.action || (isUpdate ? '修改' : '提交');
+  const history: ProjectCompletionHistoryRecord = {
+    id: `pch-${app.projectId}-${Date.now().toString(36)}`,
+    projectId: app.projectId,
+    operator: opts?.operator || app.applicant || '—',
+    operateTime: app.applyTime || nowApplyTime(),
+    action,
+    snapshot: JSON.parse(JSON.stringify(app)) as ProjectCompletionApplication,
+  };
+  projectCompletionHistories = [history, ...projectCompletionHistories];
   return app;
 }
 

@@ -1,7 +1,7 @@
 ﻿import { useState, useMemo } from 'react';
 import Layout from '@/components/feature/Layout';
 import { useNavigate } from 'react-router-dom';
-import { contracts, allIssues, issueStatuses, type Contract } from '@/mocks/qualitySafetyMocks';
+import { contracts, allIssues, type Contract } from '@/mocks/qualitySafetyMocks';
 
 export default function ContractListPage() {
   const navigate = useNavigate();
@@ -15,17 +15,6 @@ export default function ContractListPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  // 问题清单弹窗
-  const [issueListOpen, setIssueListOpen] = useState(false);
-  const [issueListPage, setIssueListPage] = useState(1);
-  const [issueListPageSize, setIssueListPageSize] = useState(10);
-
-  const allIssuesMemo = useMemo(() => {
-    return allIssues
-      .filter((r) => r.issueCategory === 'safety')
-      .sort((a, b) => b.createTime.localeCompare(a.createTime));
-  }, []);
 
   const displayRecords = useMemo(() => {
     return records.map((r) => {
@@ -43,28 +32,6 @@ export default function ContractListPage() {
       };
     });
   }, [records]);
-
-  const issueListTotalPages = Math.max(1, Math.ceil(allIssuesMemo.length / issueListPageSize));
-  const issueListPaginated = allIssuesMemo.slice((issueListPage - 1) * issueListPageSize, issueListPage * issueListPageSize);
-
-  const getIssueStatusStyle = (status: string) => {
-    const s = issueStatuses.find((is) => is.value === status);
-    return s?.color || 'bg-slate-100 text-slate-600';
-  };
-
-  const renderIssuePagination = () => {
-    const pages: (number | '...')[] = [];
-    if (issueListTotalPages <= 7) {
-      for (let i = 1; i <= issueListTotalPages; i++) pages.push(i);
-    } else {
-      pages.push(1);
-      if (issueListPage > 3) pages.push('...');
-      for (let i = Math.max(2, issueListPage - 1); i <= Math.min(issueListTotalPages - 1, issueListPage + 1); i++) pages.push(i);
-      if (issueListPage < issueListTotalPages - 2) pages.push('...');
-      pages.push(issueListTotalPages);
-    }
-    return pages;
-  };
 
   const filtered = useMemo(() => {
     return displayRecords.filter((r) => {
@@ -113,16 +80,8 @@ export default function ContractListPage() {
     <Layout>
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">安全问题管理</h1>
+          <h1 className="text-lg font-semibold text-steel-900">安全问题检查</h1>
           <p className="text-xs text-steel-400 mt-0.5">管理工程合同关联的安全问题，统计整改情况</p>
-        </div>
-
-        {/* 功能按钮区 */}
-        <div className="flex items-center justify-end">
-          <button onClick={() => { setIssueListOpen(true); setIssueListPage(1); }} className="flex items-center gap-1.5 px-4 py-2 text-sm text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}>
-            <div className="w-4 h-4 flex items-center justify-center"><i className="ri-file-list-2-line" /></div>
-            问题清单
-          </button>
         </div>
 
         <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">
@@ -256,111 +215,6 @@ export default function ContractListPage() {
           </div>
         )}
       </div>
-
-      {/* 问题清单弹窗 */}
-      {issueListOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setIssueListOpen(false)} />
-          <div className="relative bg-white rounded-xl shadow-xl w-[95vw] max-w-[1400px] max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-steel-200">
-              <div>
-                <h2 className="text-lg font-semibold text-steel-900">问题清单</h2>
-                <p className="text-xs text-steel-400 mt-0.5">展示所有合同下已发起的安全问题列表</p>
-              </div>
-              <button onClick={() => setIssueListOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors cursor-pointer">
-                <i className="ri-close-line text-lg text-steel-500" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto px-6 py-4">
-              <table className="w-full text-left" style={{ minWidth: '1500px' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e8edf3' }}>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap w-12">序号</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '200px' }}>合同名称</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">合同编号</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">问题编号</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">问题类型</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">发起人</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">发起单位</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">发起时间</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">问题等级</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">整改期限</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap" style={{ minWidth: '240px' }}>问题描述</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap">状态</th>
-                    <th className="px-3 py-2.5 text-xs font-semibold text-steel-500 whitespace-nowrap text-center" style={{ minWidth: '140px' }}>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {issueListPaginated.length === 0 ? (
-                    <tr>
-                      <td colSpan={13} className="px-4 py-16 text-center">
-                        <p className="text-sm text-steel-400">暂无问题数据</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    issueListPaginated.map((issue, idx) => (
-                      <tr key={issue.id} className="border-b border-steel-100 hover:bg-slate-50 transition-colors">
-                        <td className="px-3 py-2.5 text-sm text-steel-500">{(issueListPage - 1) * issueListPageSize + idx + 1}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-700 max-w-xs"><span className="line-clamp-1">{issue.contractName}</span></td>
-                        <td className="px-3 py-2.5 text-sm font-mono text-steel-600 whitespace-nowrap">{issue.contractNo}</td>
-                        <td className="px-3 py-2.5 text-sm font-mono text-primary-600 whitespace-nowrap">{issue.issueNo}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-600 whitespace-nowrap">{issue.issueType}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-600 whitespace-nowrap">{issue.initiator}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-600 whitespace-nowrap">{issue.initiatorUnit}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-500 whitespace-nowrap">{issue.createTime}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${issue.issueLevel === '重大' ? 'bg-red-50 text-red-700 border border-red-200' : issue.issueLevel === '较大' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600'}`}>
-                            {issue.issueLevel}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-sm text-steel-500 whitespace-nowrap">{issue.deadline}</td>
-                        <td className="px-3 py-2.5 text-sm text-steel-700 max-w-xs"><span className="line-clamp-2">{issue.description}</span></td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${getIssueStatusStyle(issue.status)}`}>{issue.status}</span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center justify-center gap-1">
-                            <button onClick={() => { navigate(`/project-execute/safety-issues/issues?contractId=${issue.contractId}&contractName=${encodeURIComponent(issue.contractName)}&contractNo=${encodeURIComponent(issue.contractNo)}`); setIssueListOpen(false); }} className="flex items-center gap-0.5 px-2 py-1 text-xs text-primary-600 border border-primary-200 rounded hover:bg-primary-50 transition-colors cursor-pointer whitespace-nowrap">
-                              <div className="w-3 h-3 flex items-center justify-center"><i className="ri-eye-line" /></div>
-                              查看详情
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {allIssuesMemo.length > 0 && (
-              <div className="flex items-center justify-between px-6 py-3 border-t border-steel-200">
-                <div className="flex items-center gap-3 text-sm text-steel-500">
-                  <span>共 <span className="font-medium text-steel-700">{allIssuesMemo.length}</span> 条</span>
-                  <span>第 <span className="font-medium text-steel-700">{issueListPage}</span>/{issueListTotalPages} 页</span>
-                  <select value={issueListPageSize} onChange={(e) => { setIssueListPageSize(Number(e.target.value)); setIssueListPage(1); }} className="px-2 py-1 text-sm border border-steel-200 rounded-md cursor-pointer focus:outline-none">
-                    <option value={10}>10条/页</option>
-                    <option value={20}>20条/页</option>
-                    <option value={50}>50条/页</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => setIssueListPage(1)} disabled={issueListPage === 1} className="w-7 h-7 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs">首页</button>
-                  <button onClick={() => setIssueListPage((p) => Math.max(1, p - 1))} disabled={issueListPage === 1} className="w-7 h-7 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"><i className="ri-arrow-left-s-line" /></button>
-                  {renderIssuePagination().map((page, i) =>
-                    page === '...' ? (
-                      <span key={`idot-${i}`} className="w-7 h-7 flex items-center justify-center text-steel-400 text-sm">...</span>
-                    ) : (
-                      <button key={page} onClick={() => setIssueListPage(page as number)} className={`w-7 h-7 flex items-center justify-center rounded-md text-sm transition-colors cursor-pointer ${issueListPage === page ? 'text-white' : 'border border-steel-200 text-steel-600 hover:bg-slate-50'}`} style={issueListPage === page ? { background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' } : undefined}>{page}</button>
-                    )
-                  )}
-                  <button onClick={() => setIssueListPage((p) => Math.min(issueListTotalPages, p + 1))} disabled={issueListPage === issueListTotalPages} className="w-7 h-7 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"><i className="ri-arrow-right-s-line" /></button>
-                  <button onClick={() => setIssueListPage(issueListTotalPages)} disabled={issueListPage === issueListTotalPages} className="w-7 h-7 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs">末页</button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </Layout>
   );
 }

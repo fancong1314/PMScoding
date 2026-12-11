@@ -11,6 +11,7 @@ import {
   type BreachAssessment,
 } from '@/mocks/contractBreachMocks';
 import BreachAddModal from '../components/BreachAddModal';
+import AssessmentItemsTable from '../components/AssessmentItemsTable';
 
 export default function ContractBreachChecklistPage() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function ContractBreachChecklistPage() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [detail, setDetail] = useState<BreachAssessment | null>(null);
+  const [itemsPopup, setItemsPopup] = useState<BreachAssessment | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(assessments.length / pageSize));
@@ -142,7 +144,14 @@ export default function ContractBreachChecklistPage() {
                         </span>
                       </td>
                       <td className={`${tdCls} text-right font-mono whitespace-nowrap`}>
-                        {formatBreachYuan(row.amountYuan)}
+                        <button
+                          type="button"
+                          onClick={() => setItemsPopup(row)}
+                          className="text-sky-600 hover:text-sky-700 hover:underline cursor-pointer font-mono"
+                          title="查看考核事项"
+                        >
+                          {formatBreachYuan(row.amountYuan)}
+                        </button>
                       </td>
                       <td className={`${tdCls} whitespace-nowrap`}>{row.payDeadline || '—'}</td>
                       <td className={tdCls}>
@@ -201,7 +210,7 @@ export default function ContractBreachChecklistPage() {
       {detail && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40" onClick={() => setDetail(null)} />
-          <div className="relative bg-white rounded-xl shadow-xl w-[95vw] max-w-[720px] max-h-[85vh] flex flex-col">
+          <div className="relative bg-white rounded-xl shadow-xl w-[95vw] max-w-[860px] max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-steel-200">
               <h2 className="text-lg font-semibold text-steel-900">考核详情</h2>
               <button
@@ -276,6 +285,15 @@ export default function ContractBreachChecklistPage() {
                   <span className="text-sm text-steel-600 text-right">考核原因</span>
                   <span className="text-sm text-steel-800 leading-relaxed">{detail.reason}</span>
                 </div>
+                <div className="md:col-span-2 space-y-2">
+                  <div className="grid grid-cols-[130px_1fr] gap-3 items-start">
+                    <span className="text-sm text-steel-600 text-right pt-1">考核事项</span>
+                    <AssessmentItemsTable
+                      items={detail.assessmentItems || []}
+                      emptyText="本考核单未关联考核事项"
+                    />
+                  </div>
+                </div>
                 <div className="md:col-span-2 grid grid-cols-[130px_1fr] gap-3 items-start">
                   <span className="text-sm text-steel-600 text-right">附件</span>
                   <span className="text-sm text-steel-800">
@@ -296,6 +314,48 @@ export default function ContractBreachChecklistPage() {
               <button
                 type="button"
                 onClick={() => setDetail(null)}
+                className="px-4 py-2 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {itemsPopup && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setItemsPopup(null)} />
+          <div className="relative bg-white rounded-xl shadow-xl w-[95vw] max-w-[720px] max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-steel-200">
+              <div>
+                <h2 className="text-lg font-semibold text-steel-900">考核事项</h2>
+                <p className="text-xs text-steel-400 mt-0.5">
+                  考核金额合计{' '}
+                  <span className="font-mono text-red-600 font-medium">
+                    {formatBreachYuan(itemsPopup.amountYuan)}
+                  </span>{' '}
+                  元
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setItemsPopup(null)}
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
+              >
+                <i className="ri-close-line text-lg text-steel-500" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto px-6 py-4">
+              <AssessmentItemsTable
+                items={itemsPopup.assessmentItems || []}
+                emptyText="本考核单未关联考核事项"
+              />
+            </div>
+            <div className="px-6 py-3 border-t border-steel-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setItemsPopup(null)}
                 className="px-4 py-2 text-sm text-steel-600 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer"
               >
                 关闭

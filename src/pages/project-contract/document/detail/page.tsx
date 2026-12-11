@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDocumentBasePath, useIsFrameworkContract } from '../useDocumentBasePath';
 import Layout from '@/components/feature/Layout';
 import { FormSection, FormViewItem, formRow2Cls } from '@/components/feature/FormLayout';
 import AttachmentUploadSection, {
@@ -12,18 +13,27 @@ import {
   calcDaysBetween,
   calcFeePrepayRatioPercent,
   FEE_PREPAY_AMOUNT_FIELDS,
+  FEE_WARRANTY_RATIO_FIELDS,
   formatCurrency,
   getContractDocumentById,
   normalizeContractFeeLines,
   normalizePaymentConditions,
   type ContractParty,
 } from '@/mocks/contractDocumentMocks';
+import LaborPriceSection from '../components/LaborPriceSection';
+import {
+  assessmentTypeStyle,
+  formatAssessmentAmount,
+  formatAssessmentContractTypes,
+  hydrateContractAssessmentAgreements,
+} from '@/mocks/assessmentItemMocks';
 
-const sections = [
+const baseSections = [
   { key: 'context', label: '项目信息' },
   { key: 'basic', label: '合同基本资料' },
   { key: 'fee', label: '合同费用概算' },
   { key: 'payment', label: '付款条件' },
+  { key: 'assessment', label: '合同考核约定' },
   { key: 'party', label: '签约信息' },
   { key: 'body', label: '合同正文' },
   { key: 'attach', label: '附件上传' },
@@ -79,9 +89,19 @@ function PartyReadonly({ title, party }: { title: string; party: ContractParty }
 
 export default function ContractDocumentDetailPage() {
   const navigate = useNavigate();
+  const basePath = useDocumentBasePath();
+  const isFramework = useIsFrameworkContract();
   const [params] = useSearchParams();
   const contractId = params.get('contractId') || '';
   const contract = useMemo(() => getContractDocumentById(contractId), [contractId]);
+
+  const sections = useMemo(() => {
+    if (!isFramework) return baseSections;
+    const next = [...baseSections];
+    const feeIdx = next.findIndex((s) => s.key === 'fee');
+    next.splice(feeIdx + 1, 0, { key: 'labor', label: '用工价格' });
+    return next;
+  }, [isFramework]);
 
   const attachConfigs = useMemo(() => getContractDocumentAttachmentConfigs(), []);
   const [activeSection, setActiveSection] = useState('context');
@@ -92,6 +112,10 @@ export default function ContractDocumentDetailPage() {
     [contract],
   );
   const feeTotals = useMemo(() => calcContractFeeTotals(feeLines), [feeLines]);
+  const assessmentRows = useMemo(
+    () => (contract ? hydrateContractAssessmentAgreements(contract.assessmentAgreements) : []),
+    [contract],
+  );
   const planDays = contract ? calcDaysBetween(contract.planStartDate, contract.planEndDate) : 0;
   const fullName = contract
     ? buildContractFullName(contract.projectName, contract.contractNameSuffix) || contract.contractName
@@ -142,7 +166,7 @@ export default function ContractDocumentDetailPage() {
           <p className="text-sm text-steel-500 mb-4">未找到合同资料，请返回列表重试</p>
           <button
             type="button"
-            onClick={() => navigate('/project-contract/document')}
+            onClick={() => navigate(basePath)}
             className="px-4 py-2 text-sm text-white rounded-md cursor-pointer"
             style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}
           >
@@ -193,14 +217,14 @@ export default function ContractDocumentDetailPage() {
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 type="button"
-                onClick={() => navigate(`/project-contract/document/form?mode=edit&contractId=${contract.id}`)}
+                onClick={() => navigate(`${basePath}/form?mode=edit&contractId=${contract.id}`)}
                 className="px-3 py-1.5 text-sm text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50 cursor-pointer whitespace-nowrap"
               >
                 编辑
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/project-contract/document')}
+                onClick={() => navigate(basePath)}
                 className="px-4 py-1.5 text-sm text-steel-600 border border-steel-300 rounded-md hover:bg-slate-50 cursor-pointer"
               >
                 返回
@@ -215,11 +239,15 @@ export default function ContractDocumentDetailPage() {
           >
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-8 gap-y-3 text-sm">
               {[
-                ['项目名称', contract.projectName],
-                ['立项号', contract.approvalNo],
-                ['项目提报单位', contract.reportUnit],
-                ['实施主管部门', contract.implementUnit],
-                ['项目负责人', contract.projectManager],
+                ...(!isFramework
+                  ? ([
+                      ['项目名称', contract.projectName],
+                      ['立项号', contract.approvalNo],
+                      ['项目提报单位', contract.reportUnit],
+                      ['实施主管部门', contract.implementUnit],
+                      ['项目负责人', contract.projectManager],
+                    ] as [string, string][])
+                  : []),
                 ['申请人', contract.applicant],
                 ['申请部门', contract.applyDept],
                 ['申请时间', contract.applyTime],
@@ -241,15 +269,17 @@ export default function ContractDocumentDetailPage() {
                 <FormViewItem label="币种" value={contract.currency} />
                 <FormViewItem label="合同类型" value={contract.businessType} />
                 <FormViewItem label="报价方式" value={contract.quotationMethod || '—'} />
-                <FormViewItem
-                  label="涉及阶段"
-                  fullWidth
-                  value={
-                    (contract.involvedStages || []).length > 0
-                      ? (contract.involvedStages || []).join('、')
-                      : '—'
-                  }
-                />
+                {!isFramework && (
+                  <FormViewItem
+                    label="涉及阶段"
+                    fullWidth
+                    value={
+                      (contract.involvedStages || []).length > 0
+                        ? (contract.involvedStages || []).join('、')
+                        : '—'
+                    }
+                  />
+                )}
                 <FormViewItem label="合同计划开工时间" value={contract.planStartDate} />
                 <FormViewItem
                   label="合同计划完工时间"
@@ -267,7 +297,7 @@ export default function ContractDocumentDetailPage() {
                 <FormViewItem label="签订日期" value={contract.contractDate} />
                 <FormViewItem label="签约部门" value={contract.signDept} />
                 <FormViewItem label="使用部门" value={contract.useDept} />
-                <FormViewItem label="招标评定书" value={contract.bidEvaluationDoc} />
+                <FormViewItem label="中标通知书" value={contract.bidEvaluationDoc} />
                 <FormViewItem label="招标保证金" value={formatCurrency(contract.bidBondAmount)} />
               </div>
             </FormSection>
@@ -281,14 +311,21 @@ export default function ContractDocumentDetailPage() {
               bodyClassName="p-0"
             >
               <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[1100px]">
+                <table className={`w-full text-sm ${isFramework ? 'min-w-[980px]' : 'min-w-[1240px]'}`}>
                   <thead>
                     <tr className="bg-slate-50 text-xs text-steel-600 border-b border-steel-200">
                       <th className="px-3 py-2.5 text-left font-semibold">费用名称</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">项目实际金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">占用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">可用金额(元)</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">当前需求占用金额(元)</th>
+                      <th className="px-3 py-2.5 text-left font-semibold">备注</th>
+                      {!isFramework && (
+                        <>
+                          <th className="px-3 py-2.5 text-right font-semibold">项目实际金额(元)</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">占用金额(元)</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">可用金额(元)</th>
+                        </>
+                      )}
+                      <th className="px-3 py-2.5 text-right font-semibold">
+                        {isFramework ? '需求金额(元)' : '当前需求占用金额(元)'}
+                      </th>
                       <th className="px-3 py-2.5 text-right font-semibold">合同金额(元)</th>
                       <th className="px-3 py-2.5 text-left font-semibold">税率</th>
                       <th className="px-3 py-2.5 text-right font-semibold">不含税金额(元)</th>
@@ -298,9 +335,16 @@ export default function ContractDocumentDetailPage() {
                     {feeLines.map((line) => (
                       <tr key={line.feeType} className="border-b border-slate-100">
                         <td className="px-3 py-2.5">{line.feeType}</td>
-                        <td className="px-3 py-2.5 text-right font-mono">{formatCurrency(line.projectActualAmount)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono">{formatCurrency(line.occupiedAmount)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono text-emerald-700">{formatCurrency(line.availableAmount)}</td>
+                        <td className="px-3 py-2.5 text-steel-600 max-w-[180px]">
+                          {line.remark || '—'}
+                        </td>
+                        {!isFramework && (
+                          <>
+                            <td className="px-3 py-2.5 text-right font-mono">{formatCurrency(line.projectActualAmount)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono">{formatCurrency(line.occupiedAmount)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-emerald-700">{formatCurrency(line.availableAmount)}</td>
+                          </>
+                        )}
                         <td className="px-3 py-2.5 text-right font-mono">{formatCurrency(line.currentDemandOccupied)}</td>
                         <td className="px-3 py-2.5 text-right font-mono font-medium">{formatCurrency(line.contractAmount)}</td>
                         <td className="px-3 py-2.5">{line.taxRates?.join('、') || '—'}</td>
@@ -309,7 +353,7 @@ export default function ContractDocumentDetailPage() {
                     ))}
                     <tr className="bg-slate-50 font-medium">
                       <td className="px-3 py-2.5">合计</td>
-                      <td colSpan={4} />
+                      <td colSpan={isFramework ? 2 : 5} />
                       <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.contractAmount)}</td>
                       <td />
                       <td className="px-3 py-2.5 text-right font-mono text-red-600">{formatCurrency(feeTotals.amountExclTax)}</td>
@@ -319,6 +363,16 @@ export default function ContractDocumentDetailPage() {
               </div>
             </FormSection>
           </div>
+
+          {isFramework && (
+            <LaborPriceSection
+              rows={contract.laborPrices || []}
+              readonly
+              sectionRef={(el) => {
+                sectionRefs.current.labor = el;
+              }}
+            />
+          )}
 
           <div ref={(el) => { sectionRefs.current.payment = el; }} data-section="payment">
             <FormSection
@@ -355,6 +409,21 @@ export default function ContractDocumentDetailPage() {
                         })}
                       </div>
                     )}
+                    {item.id === 'pc-performance' && (
+                      <div className={formRow2Cls}>
+                        {FEE_WARRANTY_RATIO_FIELDS.map((f) => (
+                          <FormViewItem
+                            key={f.key}
+                            label={f.label}
+                            value={
+                              Number(contract[f.key]) > 0 || contract[f.key] === 0
+                                ? `${contract[f.key]}%`
+                                : '—'
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
                     <FormViewItem
                       label={item.title}
                       fullWidth
@@ -367,6 +436,72 @@ export default function ContractDocumentDetailPage() {
                   <FormViewItem label="承兑比例" value={`${contract.acceptanceRatio ?? 0}`} />
                   <FormViewItem label="电汇比例" value={`${contract.wireTransferRatio ?? 0}`} />
                 </div>
+              </div>
+            </FormSection>
+          </div>
+
+          <div ref={(el) => { sectionRefs.current.assessment = el; }} data-section="assessment">
+            <FormSection
+              title="合同考核约定"
+              icon="ri-file-warning-line"
+              subtitle={`共 ${assessmentRows.length} 项 · 合同类型：${contract.businessType || '—'}`}
+            >
+              <div className="overflow-x-auto border border-steel-200 rounded-lg">
+                <table className="w-full text-sm min-w-[1000px]">
+                  <thead className="bg-slate-50">
+                    <tr className="border-b border-steel-200">
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600 w-14">序号</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">编号</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核事项</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核类型</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">合同类型</th>
+                      <th className="px-3 py-2 text-right text-xs font-semibold text-steel-600">考核金额（元）</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-steel-600">考核事项详情</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assessmentRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-3 py-8 text-center text-sm text-steel-400">
+                          暂无考核约定
+                        </td>
+                      </tr>
+                    ) : (
+                      assessmentRows.map((row, idx) => (
+                        <tr key={row.id} className="border-b border-slate-100">
+                          <td className="px-3 py-2 text-steel-500">{idx + 1}</td>
+                          <td className="px-3 py-2 font-mono whitespace-nowrap">{row.code}</td>
+                          <td className="px-3 py-2 font-medium">{row.shortName}</td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
+                                assessmentTypeStyle[row.assessmentType]
+                              }`}
+                            >
+                              {row.assessmentType}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-steel-600 max-w-[160px]">
+                            <span
+                              className="line-clamp-2"
+                              title={(row.contractTypes || []).join('、')}
+                            >
+                              {formatAssessmentContractTypes(row.contractTypes)}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                            {formatAssessmentAmount(row.amountYuan)}
+                          </td>
+                          <td className="px-3 py-2 max-w-[220px]">
+                            <span className="line-clamp-2" title={row.detail}>
+                              {row.detail || '—'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </FormSection>
           </div>

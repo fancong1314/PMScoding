@@ -1,22 +1,138 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
-import { postEvalProjects, getSelfEvalData, getApprovalDetail, type SelfEvalData } from '@/mocks/postEvaluationMocks';
+import {
+  FormField,
+  FormSection,
+  formInputCls,
+  formRow2Cls,
+} from '@/components/feature/FormLayout';
+import AttachmentUploadSection, {
+  type AttachmentUploadMap,
+} from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import {
+  getApprovalDetail,
+  getEvalScoreGrade,
+  getSelfEvalFillForm,
+  postEvalProjects,
+  selfEvalAttachmentConfigs,
+  type SelfEvalFillForm,
+} from '@/mocks/postEvaluationMocks';
+import type { AttachmentConfig } from '@/mocks/archiveConfigMocks';
+import { initiationOverviewRecords } from '@/mocks/initiationOverviewMocks';
+import { getApprovedAnnualPlans } from '@/mocks/projectPlans';
 
 const SECTIONS = [
-  { key: 'report-header', label: '项目基本信息' },
-  { key: 'main-content', label: '项目主要内容' },
+  { key: 'meta', label: '后评价基本信息' },
+  { key: 'basic', label: '项目基本信息' },
+  { key: 'main', label: '项目主要内容' },
   { key: 'quality', label: '质量情况' },
   { key: 'benefit', label: '效益效果/目标' },
-  { key: 'cost-duration', label: '费用/工期控制' },
-  { key: 'safety', label: '安全施工、设施' },
-  { key: 'extra', label: '创新/经验/建议' },
-  { key: 'summary', label: '总分/环保/消防/能源' },
-  { key: 'foot', label: '后评价基本信息' },
+  { key: 'cost', label: '费用控制' },
+  { key: 'duration', label: '工期控制' },
+  { key: 'safety', label: '安全' },
+  { key: 'innovate', label: '创新' },
+  { key: 'lesson', label: '经验教训' },
+  { key: 'suggest', label: '项目建议' },
+  { key: 'total', label: '总分' },
+  { key: 'env', label: '环保/消防/能源' },
+  { key: 'overall', label: '项目总评' },
+  { key: 'evalinfo', label: '评价信息' },
+  { key: 'attach', label: '附件上传' },
 ];
 
-// 呈核配置弹窗
-function PresentModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
+type Yn = '是' | '否' | '';
+
+interface ScoreForm {
+  // 后评价基本信息
+  evaluator: string;
+  evalType: string;
+  evalTime: string;
+  evalDept: string;
+  shouldEndTime: string;
+  actualEndTime: string;
+  // 项目主要内容
+  followOriginal: Yn;
+  judgeBasis: string;
+  hasMissing: Yn;
+  missingCount: string;
+  missingContent: string;
+  missingEffective: Yn;
+  hasChange: Yn;
+  changeCount: string;
+  changeContent: string;
+  changeApproved: Yn;
+  planContent: string;
+  achieveContent: string;
+  diffContent: string;
+  mainScore: number;
+  // 质量
+  qualityStatus: string;
+  qualityScore: number;
+  // 效益目标
+  techNotApplicable: boolean;
+  techTarget: string;
+  techAchieve: string;
+  techDiffRate: string;
+  benefitNotApplicable: boolean;
+  benefitEffect: string;
+  benefitAchieve: string;
+  benefitDiffRate: string;
+  otherNotApplicable: boolean;
+  otherTarget: string;
+  otherAchieve: string;
+  otherDiffRate: string;
+  benefitRemark: string;
+  benefitScore: number;
+  // 费用
+  originCost: number;
+  supplementCost: number;
+  actualCost: number;
+  costValueRemark: string;
+  overItem: Yn;
+  overItemAmount: string;
+  costRemark: string;
+  costScore: number;
+  // 工期
+  planDays: number;
+  actualDays: number;
+  durationRemark: string;
+  durationScore: number;
+  // 安全
+  safetyNormal: Yn;
+  safetyFacility: Yn;
+  hasSeriousAccident: Yn;
+  safetyRemark: string;
+  safetyScore: number;
+  // 创新
+  innovateItem: string;
+  innovateReached: Yn;
+  innovateRemark: string;
+  innovateAward: string;
+  innovateAwardRemark: string;
+  innovateScore: number;
+  // 经验/建议
+  lessonContent: string;
+  lessonScore: number;
+  suggestContent: string;
+  suggestScore: number;
+  // 总分可改
+  totalScoreOverride: number | null;
+  // 环保消防能源
+  envRequire: string;
+  envActual: string;
+  fireRequire: string;
+  fireActual: string;
+  energyRequire: string;
+  energyActual: string;
+  // 总评
+  overallComment: string;
+}
+
+const DEMO_TEXT =
+  '按原计划执行：是；按期完成：数据不足，未判定；费用受控：是。';
+
+function SubmitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
   const [steps, setSteps] = useState([
     { id: 's1', name: '本单位分管领导', approver: '刘志刚', order: 1 },
     { id: 's2', name: '事业部中层领导', approver: '李志明', order: 2 },
@@ -27,66 +143,161 @@ function PresentModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: ()
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh]" onClick={onClose}>
-      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[640px] max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[640px] max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-          <h2 className="text-base font-semibold text-slate-800">呈核 - 自定义审批流配置</h2>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer"><i className="ri-close-line text-slate-500" /></button>
+          <h2 className="text-base font-semibold text-slate-800">提交 - 自定义审批流配置</h2>
+          <button type="button" onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer">
+            <i className="ri-close-line text-slate-500" />
+          </button>
         </div>
         <div className="px-5 py-4">
           <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800">
             <p className="font-medium mb-1">审批人顺序要求：</p>
-            <p>本单位分管领导（中层领导审核提出）→ 事业部中层领导（审核提出）→ 总师室（论证员）（提前沟通确认）→ 总师室分管主任工程师 → 副总工程师 → 总师室领导</p>
+            <p>本单位分管领导 → 事业部中层领导 → 总师室（论证员）→ 总师室领导</p>
           </div>
-
-          <h3 className="text-xs font-semibold text-slate-700 mb-3">审批节点配置</h3>
           <div className="space-y-2">
-            {steps.map((step, idx) => (
+            {steps.map((step) => (
               <div key={step.id} className="flex items-center gap-3 p-2.5 bg-slate-50 rounded-md border border-slate-200">
                 <div className="w-6 h-6 rounded-full bg-sky-500 text-white text-xs flex items-center justify-center flex-shrink-0 font-medium">{step.order}</div>
-                <div className="flex-1">
-                  <input
-                    type="text"
-                    value={step.name}
-                    onChange={e => setSteps(prev => prev.map(s => s.id === step.id ? { ...s, name: e.target.value } : s))}
-                    placeholder="节点名称"
-                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 mb-1"
-                  />
-                  <input
-                    type="text"
-                    value={step.approver}
-                    onChange={e => setSteps(prev => prev.map(s => s.id === step.id ? { ...s, approver: e.target.value } : s))}
-                    placeholder="审批人姓名"
-                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
-                  {idx > 0 && (
-                    <button onClick={() => setSteps(prev => { const ns = [...prev]; [ns[idx-1], ns[idx]] = [ns[idx], ns[idx-1]]; return ns.map((s, i) => ({ ...s, order: i + 1 })); })} className="w-6 h-6 flex items-center justify-center rounded hover:bg-slate-200 cursor-pointer text-slate-500"><i className="ri-arrow-up-s-line text-xs" /></button>
-                  )}
-                  {idx < steps.length - 1 && (
-                    <button onClick={() => setSteps(prev => { const ns = [...prev]; [ns[idx], ns[idx+1]] = [ns[idx+1], ns[idx]]; return ns.map((s, i) => ({ ...s, order: i + 1 })); })} className="w-6 h-6 flex items-center justify-center rounded hover:bg-slate-200 cursor-pointer text-slate-500"><i className="ri-arrow-down-s-line text-xs" /></button>
-                  )}
-                  <button onClick={() => setSteps(prev => prev.filter(s => s.id !== step.id).map((s, i) => ({ ...s, order: i + 1 })))} className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 cursor-pointer text-red-400"><i className="ri-delete-bin-line text-xs" /></button>
+                <div className="flex-1 space-y-1">
+                  <input type="text" value={step.name} onChange={(e) => setSteps((prev) => prev.map((s) => (s.id === step.id ? { ...s, name: e.target.value } : s)))} className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />
+                  <input type="text" value={step.approver} onChange={(e) => setSteps((prev) => prev.map((s) => (s.id === step.id ? { ...s, approver: e.target.value } : s)))} className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />
                 </div>
               </div>
             ))}
-            <button onClick={() => setSteps(prev => [...prev, { id: `s${Date.now()}`, name: '', approver: '', order: prev.length + 1 }])} className="w-full py-2 text-xs text-sky-600 border border-dashed border-sky-300 rounded-md hover:bg-sky-50 cursor-pointer flex items-center justify-center gap-1">
+            <button type="button" onClick={() => setSteps((prev) => [...prev, { id: `s${Date.now()}`, name: '', approver: '', order: prev.length + 1 }])} className="w-full py-2 text-xs text-sky-600 border border-dashed border-sky-300 rounded-md hover:bg-sky-50 cursor-pointer">
               <i className="ri-add-line" />添加审批节点
             </button>
           </div>
-
           <div className="mt-4">
-            <label className="text-xs text-slate-600 block mb-1">呈核说明（可选）</label>
-            <textarea value={opinion} onChange={e => setOpinion(e.target.value)} rows={3} placeholder="请输入呈核说明..." className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 resize-none" />
+            <label className="text-xs text-slate-600 block mb-1">提交说明（可选）</label>
+            <textarea value={opinion} onChange={(e) => setOpinion(e.target.value)} rows={3} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md resize-none" />
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200">
-          <button onClick={onClose} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">取消</button>
-          <button onClick={onSubmit} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>确认发起审批</button>
+          <button type="button" onClick={onClose} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">取消</button>
+          <button type="button" onClick={onSubmit} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>确认提交</button>
         </div>
       </div>
     </div>
   );
+}
+
+function CharBox({ value, max, onChange, required, error, placeholder, rows = 3 }: {
+  value: string; max: number; onChange: (v: string) => void; required?: boolean; error?: string; placeholder?: string; rows?: number;
+}) {
+  return (
+    <div>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value.slice(0, max))}
+        rows={rows}
+        placeholder={placeholder}
+        className={`${formInputCls(error)} resize-none`}
+      />
+      <div className="flex items-center justify-between mt-1">
+        {error ? <p className="text-xs text-red-500">{error}</p> : <span />}
+        <p className="text-[10px] text-steel-400">{value.length} / {max}</p>
+      </div>
+      {required ? null : null}
+    </div>
+  );
+}
+
+function RadioYn({ value, onChange, name }: { value: Yn; onChange: (v: Yn) => void; name: string }) {
+  return (
+    <div className="flex items-center gap-4 h-9">
+      {(['是', '否'] as const).map((opt) => (
+        <label key={opt} className="inline-flex items-center gap-1.5 text-sm text-steel-700 cursor-pointer">
+          <input
+            type="radio"
+            name={name}
+            checked={value === opt}
+            onChange={() => onChange(opt)}
+            className="accent-sky-500 cursor-pointer"
+          />
+          {opt}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function buildScoreForm(base: SelfEvalFillForm): ScoreForm {
+  return {
+    evaluator: base.evaluator,
+    evalType: '自评',
+    evalTime: base.actualEnd || '2026-11-11',
+    evalDept: base.ownerUnit || '项目经理',
+    shouldEndTime: base.shouldEndTime || '2026-12-05',
+    actualEndTime: base.actualEnd || '',
+    followOriginal: '是',
+    judgeBasis: '建设内容相对原始立项说明未见调整；无生效/核准计划变更；无增补立项',
+    hasMissing: '否',
+    missingCount: '',
+    missingContent: '',
+    missingEffective: '',
+    hasChange: '否',
+    changeCount: '',
+    changeContent: '',
+    changeApproved: '',
+    planContent: base.goalDesc || DEMO_TEXT,
+    achieveContent: base.goalAnalysis || DEMO_TEXT,
+    diffContent: base.goalDeviation || DEMO_TEXT,
+    mainScore: 10,
+    qualityStatus:
+      '验收合格，已取得专业肯定；设备验收与热负荷试车证明齐全，及时达产达效。',
+    qualityScore: 5,
+    techNotApplicable: false,
+    techTarget: base.goalDesc.slice(0, 80) || '技术目标',
+    techAchieve: '主要技术指标达到设计要求',
+    techDiffRate: '12',
+    benefitNotApplicable: false,
+    benefitEffect: base.econBenefit.slice(0, 80) || '效益效果',
+    benefitAchieve: '效益基本达成',
+    benefitDiffRate: '12',
+    otherNotApplicable: false,
+    otherTarget: '环保达标、安全可控',
+    otherAchieve: '其它目标基本实现',
+    otherDiffRate: '12',
+    benefitRemark: '综合效益说明',
+    benefitScore: 44,
+    originCost: base.approvalAmount,
+    supplementCost: 0,
+    actualCost: base.actualSpend || 0,
+    costValueRemark: '合同末节应汇总（2份：合同金额2份）',
+    overItem: '否',
+    overItemAmount: '',
+    costRemark: '',
+    costScore: 25,
+    planDays: 92,
+    actualDays: 100,
+    durationRemark: '',
+    durationScore: 1.3,
+    safetyNormal: '是',
+    safetyFacility: '否',
+    hasSeriousAccident: '是',
+    safetyRemark: '',
+    safetyScore: -30,
+    innovateItem: '工艺优化创新点',
+    innovateReached: '是',
+    innovateRemark: '',
+    innovateAward: '无',
+    innovateAwardRemark: '',
+    innovateScore: 1,
+    lessonContent: DEMO_TEXT.repeat(8).slice(0, 493),
+    lessonScore: -2,
+    suggestContent: DEMO_TEXT.repeat(8).slice(0, 493),
+    suggestScore: -2,
+    totalScoreOverride: null,
+    envRequire: '系统出',
+    envActual: DEMO_TEXT.repeat(8).slice(0, 493),
+    fireRequire: '系统出',
+    fireActual: DEMO_TEXT.repeat(8).slice(0, 493),
+    energyRequire: '统一123',
+    energyActual: DEMO_TEXT.repeat(8).slice(0, 493),
+    overallComment: DEMO_TEXT.repeat(8).slice(0, 493),
+  };
 }
 
 export default function SelfEvalPage() {
@@ -95,62 +306,172 @@ export default function SelfEvalPage() {
   const projectId = searchParams.get('projectId') || '';
   const itemId = searchParams.get('itemId') || '';
 
-  const project = postEvalProjects.find(p => p.id === projectId);
-  const evalData = getSelfEvalData(projectId, itemId);
-  const [activeSection, setActiveSection] = useState('report-header');
-  const [showPresentModal, setShowPresentModal] = useState(false);
-  const [showApprovalModal, setShowApprovalModal] = useState(false);
-  const [showReturnModal, setShowReturnModal] = useState(false);
-  const [returnReason, setReturnReason] = useState('');
-  const [returnNode, setReturnNode] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
-  const [form, setForm] = useState<SelfEvalData | null>(null);
-  useEffect(() => { if (evalData) setForm({ ...evalData }); }, [projectId, itemId]);
+  const project = postEvalProjects.find((p) => p.id === projectId);
+  const seed = getSelfEvalFillForm(projectId, itemId);
 
-  if (!project || !form) {
+  const [activeSection, setActiveSection] = useState('meta');
+  const [base, setBase] = useState<SelfEvalFillForm | null>(null);
+  const [score, setScore] = useState<ScoreForm | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploads, setUploads] = useState<AttachmentUploadMap>({
+    'se-att-argument': [{ id: 'f1', name: '论证意见-签字版.pdf', size: 1_020_000 }],
+    'se-att-approval': [{ id: 'f2', name: '立项批复文件.pdf', size: 1_560_000 }],
+    'se-att-handover': [{ id: 'f3', name: '交工验收表.pdf', size: 980_000 }],
+    'se-att-change': [],
+    'se-att-completion': [{ id: 'f4', name: '项目竣工验收报告.pdf', size: 2_100_000 }],
+    'se-att-benefit': [{ id: 'f5', name: '效益测算表.xlsx', size: 860_000 }],
+    'se-att-cost': [{ id: 'f6', name: '费用清单.xlsx', size: 720_000 }],
+    'se-att-kpi': [],
+    'se-att-test': [],
+    'se-att-hottest': [],
+    'se-att-equip': [],
+    'se-att-report': [{ id: 'f7', name: '自评价报告-签字版.pdf', size: 2_450_000 }],
+    'se-att-other': [],
+  });
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (!seed) return;
+    setBase({ ...seed });
+    setScore(buildScoreForm(seed));
+  }, [projectId, itemId]);
+
+  const calcTotal = useMemo(() => {
+    if (!score) return 0;
+    return Number((
+      score.mainScore +
+      score.qualityScore +
+      score.benefitScore +
+      score.costScore +
+      score.durationScore +
+      score.safetyScore +
+      score.innovateScore +
+      score.lessonScore +
+      score.suggestScore
+    ).toFixed(2));
+  }, [score]);
+
+  const displayTotal = score?.totalScoreOverride ?? calcTotal;
+  const grade = getEvalScoreGrade(displayTotal);
+
+  const totalCost = (score?.originCost || 0) + (score?.supplementCost || 0);
+  const costDiffRate = totalCost > 0 ? Number((((score?.actualCost || 0) - totalCost) / totalCost * 100).toFixed(1)) : 0;
+  const costDiffAmt = (score?.actualCost || 0) - totalCost;
+  const durationDiffRate = score && score.planDays > 0
+    ? Number((((score.actualDays - score.planDays) / score.planDays) * 100).toFixed(1))
+    : 0;
+  const overdueDays = score ? Math.max(0, Number((score.actualDays - score.planDays).toFixed(2))) : 0;
+
+  if (!project || !base || !score) {
     return <Layout><div className="flex items-center justify-center py-20 text-slate-400">未找到评价数据</div></Layout>;
   }
 
   const approvalDetail = getApprovalDetail('自评');
+  const patchScore = <K extends keyof ScoreForm>(k: K, v: ScoreForm[K]) =>
+    setScore((p) => (p ? { ...p, [k]: v } : p));
 
-  const handleSave = () => { setSuccessMsg('暂存成功'); setTimeout(() => setSuccessMsg(''), 2000); };
-  const handlePresentSubmit = () => {
-    setShowPresentModal(false);
-    setSuccessMsg('呈核成功，审批已发起');
-    setTimeout(() => setSuccessMsg(''), 2500);
+  const fmtCurrency = (n: number) => n.toLocaleString('zh-CN');
+
+  const scrollTo = (key: string) => {
+    setActiveSection(key);
+    document.getElementById(`se-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  const handleConfirm = () => { setSuccessMsg('领导已确认，评价状态变更为已确认'); setTimeout(() => setSuccessMsg(''), 2000); };
-  const handleReturn = () => {
-    if (!returnNode) { alert('请选择退回节点'); return; }
-    if (!returnReason.trim()) { alert('请填写退回原因'); return; }
-    setShowReturnModal(false); setReturnReason(''); setReturnNode('');
-    setSuccessMsg(`已退回至「${returnNode}」节点`);
+
+  const validateMain = () => {
+    const e: Record<string, string> = {};
+    if (!score.followOriginal) e.followOriginal = '请选择是否按原方案执行';
+    if (score.followOriginal === '否') {
+      if (!score.hasMissing) e.hasMissing = '请选择是否有漏项';
+      if (score.hasMissing === '是') {
+        if (!score.missingCount.trim()) e.missingCount = '请输入漏项数量';
+        if (!score.missingContent.trim()) e.missingContent = '请填写漏项内容';
+        if (!score.missingEffective) e.missingEffective = '请选择漏项是否达到效果';
+      }
+      if (!score.hasChange) e.hasChange = '请选择是否有变更';
+      if (score.hasChange === '是') {
+        if (!score.changeCount.trim()) e.changeCount = '请输入变更项目数量';
+        if (!score.changeContent.trim()) e.changeContent = '请填写变更内容';
+        if (!score.changeApproved) e.changeApproved = '请选择变更是否有公司批示';
+      }
+    }
+    if (!score.qualityStatus.trim()) e.qualityStatus = '请填写完成情况';
+    if (!score.techNotApplicable) {
+      if (!score.techAchieve.trim()) e.techAchieve = '请填写技术目标实现情况';
+    }
+    if (!score.benefitNotApplicable) {
+      if (!score.benefitAchieve.trim()) e.benefitAchieve = '请填写效益效果实现情况';
+    }
+    if (!score.otherNotApplicable) {
+      if (!score.otherAchieve.trim()) e.otherAchieve = '请填写其它目标实现情况';
+    }
+    if (!score.achieveContent.trim()) e.achieveContent = '请填写实现情况';
+    if (!score.diffContent.trim()) e.diffContent = '请填写差异内容';
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const openInNewTab = (path: string) => {
+    window.open(`${window.location.origin}${path}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const openInitiationDetail = () => {
+    const plans = getApprovedAnnualPlans();
+    const hit =
+      plans.find((p) => p.planNo === project.planNo) ||
+      plans.find((p) => p.projectName === project.projectName) ||
+      plans[0];
+    openInNewTab(
+      hit?.id
+        ? `/project-initiation/declaration/form?id=${hit.id}`
+        : '/project-initiation/declaration/form',
+    );
+  };
+
+  const openOverviewDetail = () => {
+    const hit =
+      initiationOverviewRecords.find((r) => r.approvalNo === project.approvalNo) ||
+      initiationOverviewRecords.find((r) => r.projectName === project.projectName) ||
+      initiationOverviewRecords[0];
+    openInNewTab(`/project-initiation/overview/detail?id=${hit?.id || 'ov-01'}`);
+  };
+
+  const handleSave = () => {
+    setSuccessMsg('暂存成功');
     setTimeout(() => setSuccessMsg(''), 2000);
   };
 
-  const fmtCurrency = (n: number) => {
-    if (n >= 100000000) return `${(n / 100000000).toFixed(2)}亿`;
-    if (n >= 10000) return `${(n / 10000).toFixed(2)}万`;
-    return n.toLocaleString();
+  const handleSubmitConfirm = () => {
+    setShowSubmitModal(false);
+    if (!validateMain()) {
+      scrollTo('main');
+      setSuccessMsg('请先完善必填项后再提交');
+      setTimeout(() => setSuccessMsg(''), 2500);
+      return;
+    }
+    setSuccessMsg('提交成功，审批已发起');
+    setTimeout(() => setSuccessMsg(''), 2500);
   };
-
-  const tdLabel = "px-2 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-300 whitespace-nowrap";
-  const tdValue = "px-2 py-1.5 text-xs text-slate-800 border border-slate-300";
-  const tdInput = "w-full px-1.5 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-emerald-400 focus:border-emerald-400 bg-white";
-  const tdSelect = "w-full px-1.5 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-emerald-400 bg-white";
-  const tdReadonly = "px-2 py-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-300";
 
   return (
     <Layout>
-      <div className="flex gap-4">
-        {/* Left Anchor Nav */}
+      <div className="flex gap-4 pb-8">
         <div className="w-44 flex-shrink-0">
           <div className="bg-white rounded-lg border border-slate-200 sticky top-20">
             <div className="px-3 py-2.5 border-b border-slate-200 text-xs font-semibold text-slate-700">导航目录</div>
-            <nav className="py-1">
-              {SECTIONS.map(s => (
-                <button key={s.key} onClick={() => { setActiveSection(s.key); document.getElementById(`se-${s.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-                  className={`w-full text-left px-3 py-1.5 text-xs cursor-pointer transition-colors ${activeSection === s.key ? 'text-emerald-600 bg-emerald-50 font-medium border-r-2 border-emerald-500' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <nav className="py-1 max-h-[70vh] overflow-auto">
+              {SECTIONS.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => scrollTo(s.key)}
+                  className={`w-full text-left px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+                    activeSection === s.key
+                      ? 'text-emerald-600 bg-emerald-50 font-medium border-r-2 border-emerald-500'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
                   {s.label}
                 </button>
               ))}
@@ -158,495 +479,561 @@ export default function SelfEvalPage() {
           </div>
         </div>
 
-        {/* Right Form Area */}
-        <div className="flex-1 min-w-0">
-          <div className="bg-white rounded-lg border border-slate-200">
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <div className="flex items-center gap-3">
-                <button onClick={() => navigate(`/project-close/post-evaluation/catalog?id=${projectId}`)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer">
-                  <i className="ri-arrow-left-line text-slate-500" />
-                </button>
-                <h1 className="text-base font-semibold text-slate-800">（{project.projectName}）自评价报告</h1>
-              </div>
-              <span className={`px-2 py-0.5 rounded text-xs font-medium ${form.evalStatus === '已确认' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}`}>{form.evalStatus}</span>
-            </div>
-
-            {successMsg && (
-              <div className="mx-5 mt-3 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-700 flex items-center gap-1">
-                <i className="ri-check-line" />{successMsg}
-              </div>
-            )}
-
-            <div className="px-5 py-4">
-              {/* ====== 项目基本信息表格 ====== */}
-              <div id="se-report-header" className="mb-5">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '8%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '8%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '8%' }} /><col style={{ width: '48%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={tdLabel}>立项号</td>
-                      <td className={tdReadonly}>{project.approvalNo}</td>
-                      <td className={tdLabel}>项目名称</td>
-                      <td className={tdReadonly}>{project.projectName}</td>
-                      <td className={tdLabel}>立项时间</td>
-                      <td className={tdReadonly}>{project.approvalDate}</td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>项目类型</td>
-                      <td className={tdReadonly}>{project.projectType}</td>
-                      <td className={tdLabel}>主管单位</td>
-                      <td className={tdReadonly}>{project.supervisorUnit}</td>
-                      <td className={tdLabel}>实施单位</td>
-                      <td className={tdReadonly}>{project.ownerUnit}</td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>项目经理</td>
-                      <td className={tdReadonly}>{project.projectManager}</td>
-                      <td className={tdLabel}>联系方式</td>
-                      <td className={tdReadonly} colSpan={3}>138****5678</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 项目主要内容 ====== */}
-              <div id="se-main-content" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '16%' }} />
-                    <col style={{ width: '10%' }} /><col style={{ width: '24%' }} />
-                    <col style={{ width: '10%' }} /><col style={{ width: '20%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '5%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`} rowSpan={2}>项目主要内容</td>
-                      <td className={tdLabel}>计划建设内容</td>
-                      <td className={tdLabel}>实现情况</td>
-                      <td className={tdValue} colSpan={1}></td>
-                      <td className={tdLabel}>差异内容</td>
-                      <td className={tdValue}></td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}></td>
-                    </tr>
-                    <tr>
-                      <td className={tdReadonly}>{form.planContent}</td>
-                      <td className={tdValue}>
-                        <textarea value={form.planAchievement} onChange={e => setForm({...form, planAchievement: e.target.value})} rows={2} className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>差异内容</td>
-                      <td className={tdValue}>
-                        <textarea value={form.planDiff} onChange={e => setForm({...form, planDiff: e.target.value})} rows={2} className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}>
-                        <input type="number" value={form.planScore} onChange={e => setForm({...form, planScore: Number(e.target.value)})} className={tdInput} />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 质量情况 ====== */}
-              <div id="se-quality" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '40%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '12%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`} rowSpan={4}>质量情况</td>
-                      <td className={tdLabel}>验收合格</td>
-                      <td className={tdValue} colSpan={3}>
-                        <select value={form.qualityAccept} onChange={e => setForm({...form, qualityAccept: e.target.value})} className={tdSelect} style={{ width: '80px' }}>
-                          <option value="是">是</option><option value="否">否</option>
-                        </select>
-                      </td>
-                      <td className={tdLabel} rowSpan={4}>得分</td>
-                      <td className={tdValue} rowSpan={4}>
-                        <input type="number" value={form.qualityScore} onChange={e => setForm({...form, qualityScore: Number(e.target.value)})} className={tdInput} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>整改项</td>
-                      <td className={tdValue} colSpan={3}>
-                        <div className="flex items-center gap-2">
-                          <select value={form.qualityRectify} onChange={e => setForm({...form, qualityRectify: e.target.value})} className={tdSelect} style={{ width: '60px' }}>
-                            <option value="有">有</option><option value="无">无</option>
-                          </select>
-                          {form.qualityRectify === '有' && (
-                            <input type="text" value={form.qualityRectifyDetail} onChange={e => setForm({...form, qualityRectifyDetail: e.target.value})} placeholder="填写具体情况" className={`${tdInput} flex-1`} />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>设备验收</td>
-                      <td className={tdValue} colSpan={3}>
-                        <select value={form.qualityEquipAccept} onChange={e => setForm({...form, qualityEquipAccept: e.target.value})} className={tdSelect} style={{ width: '80px' }}>
-                          <option value="是">是</option><option value="否">否</option>
-                        </select>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>热负荷试车</td>
-                      <td className={tdValue} colSpan={3}>
-                        <select value={form.qualityHotTest} onChange={e => setForm({...form, qualityHotTest: e.target.value})} className={tdSelect} style={{ width: '80px' }}>
-                          <option value="是">是</option><option value="否">否</option>
-                        </select>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 效益效果/目标 ====== */}
-              <div id="se-benefit" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '12%' }} />
-                    <col style={{ width: '10%' }} /><col style={{ width: '20%' }} />
-                    <col style={{ width: '8%' }} /><col style={{ width: '18%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '17%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`} rowSpan={3}>效益效果/目标</td>
-                      <td className={tdLabel}>项目技术目标</td>
-                      <td className={tdReadonly} colSpan={1}>{form.techTarget}</td>
-                      <td className={tdLabel}>实现情况</td>
-                      <td className={tdValue}>
-                        <textarea value={form.techAchievement} onChange={e => setForm({...form, techAchievement: e.target.value})} rows={2} className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>差异率</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.techDiffRate} onChange={e => setForm({...form, techDiffRate: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdValue}>
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-500">得分</span>
-                          <input type="number" value={form.techScore} onChange={e => setForm({...form, techScore: Number(e.target.value)})} className={tdInput} />
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>效益效果</td>
-                      <td className={tdReadonly}>{form.benefitEffect}</td>
-                      <td className={tdLabel}>实现情况</td>
-                      <td className={tdValue}>
-                        <textarea value={form.benefitAchievement} onChange={e => setForm({...form, benefitAchievement: e.target.value})} rows={2} className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>差异率</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.benefitDiffRate} onChange={e => setForm({...form, benefitDiffRate: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdValue}>
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-500">得分</span>
-                          <input type="number" value={form.benefitScore} onChange={e => setForm({...form, benefitScore: Number(e.target.value)})} className={tdInput} />
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>其它目标</td>
-                      <td className={tdReadonly}>{form.otherTarget}</td>
-                      <td className={tdLabel}>实现情况</td>
-                      <td className={tdValue}>
-                        <textarea value={form.otherAchievement} onChange={e => setForm({...form, otherAchievement: e.target.value})} rows={2} className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>差异率</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.otherDiffRate} onChange={e => setForm({...form, otherDiffRate: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdValue}>
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-500">得分</span>
-                          <input type="number" value={form.otherScore} onChange={e => setForm({...form, otherScore: Number(e.target.value)})} className={tdInput} />
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 费用控制 + 工期控制 ====== */}
-              <div id="se-cost-duration" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '12%' }} />
-                    <col style={{ width: '12%' }} /><col style={{ width: '18%' }} />
-                    <col style={{ width: '8%' }} /><col style={{ width: '18%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '17%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>费用控制</td>
-                      <td className={tdLabel}>立项费用</td>
-                      <td className={tdReadonly}>{fmtCurrency(form.budgetCost)}元</td>
-                      <td className={tdLabel}>实际费用</td>
-                      <td className={tdValue} colSpan={1}>
-                        <input type="number" value={form.actualCost} onChange={e => setForm({...form, actualCost: Number(e.target.value)})} className={tdInput} />
-                      </td>
-                      <td className={tdLabel}>节超率</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.costDiffRate} onChange={e => setForm({...form, costDiffRate: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdValue}>
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-500">得分</span>
-                          <input type="number" value={form.costScore} onChange={e => setForm({...form, costScore: Number(e.target.value)})} className={tdInput} />
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>工期控制</td>
-                      <td className={tdLabel}>立项工期</td>
-                      <td className={tdReadonly}>{form.budgetDuration}</td>
-                      <td className={tdLabel}>实际工期</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.actualDuration} onChange={e => setForm({...form, actualDuration: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdLabel}>节超率</td>
-                      <td className={tdValue}>
-                        <input type="text" value={form.durationDiffRate} onChange={e => setForm({...form, durationDiffRate: e.target.value})} className={tdInput} />
-                      </td>
-                      <td className={tdValue}>
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-500">得分</span>
-                          <input type="number" value={form.durationScore} onChange={e => setForm({...form, durationScore: Number(e.target.value)})} className={tdInput} />
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 安全施工 ====== */}
-              <div id="se-safety" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '20%' }} /><col style={{ width: '14%' }} />
-                    <col style={{ width: '20%' }} /><col style={{ width: '5%' }} /><col style={{ width: '17%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>安全施工、设施</td>
-                      <td className={tdLabel}>安全施工情况</td>
-                      <td className={tdValue}>
-                        <select value={form.safetyStatus} onChange={e => setForm({...form, safetyStatus: e.target.value})} className={tdSelect}>
-                          <option value="安全施工情况良好，全过程无安全事故发生。">良好，无安全事故</option>
-                          <option value="存在轻微安全隐患，已整改完毕。">轻微隐患，已整改</option>
-                          <option value="存在一般安全事故，已处理完毕。">一般事故，已处理</option>
-                        </select>
-                      </td>
-                      <td className={tdLabel}>项目安全设施</td>
-                      <td className={tdValue}>
-                        <select className={tdSelect}>
-                          <option value="是">是</option><option value="否">否</option>
-                        </select>
-                      </td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}>
-                        <input type="number" defaultValue={8} className={tdInput} />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 创新/经验教训/建议 ====== */}
-              <div id="se-extra" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '18%' }} />
-                    <col style={{ width: '50%' }} /><col style={{ width: '5%' }} /><col style={{ width: '17%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>创新</td>
-                      <td className={tdLabel}>新工艺、新技术等应用情况</td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}><input type="number" defaultValue={5} className={tdInput} /></td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>经验教训</td>
-                      <td className={tdLabel}>主要经验教训</td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}><input type="number" defaultValue={5} className={tdInput} /></td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>建议</td>
-                      <td className={tdLabel}>项目建议</td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                      <td className={tdLabel}>得分</td>
-                      <td className={tdValue}><input type="number" defaultValue={5} className={tdInput} /></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 总分/环保/消防/能源 ====== */}
-              <div id="se-summary" className="mb-2">
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '10%' }} /><col style={{ width: '22%' }} />
-                    <col style={{ width: '5%' }} /><col style={{ width: '18%' }} />
-                    <col style={{ width: '45%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>总分</td>
-                      <td className={tdReadonly}>{form.planScore + form.qualityScore + form.techScore + form.benefitScore + form.otherScore + form.costScore + form.durationScore}</td>
-                      <td className={tdLabel}>等级</td>
-                      <td className={tdReadonly} colSpan={2}>
-                        {(() => {
-                          const total = form.planScore + form.qualityScore + form.techScore + form.benefitScore + form.otherScore + form.costScore + form.durationScore;
-                          return total >= 90 ? 'A（优秀）' : total >= 75 ? 'B（良好）' : total >= 60 ? 'C（合格）' : 'D（不合格）';
-                        })()}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>环保</td>
-                      <td className={tdLabel}>立项要求</td>
-                      <td className={tdReadonly} colSpan={2}>已通过环境影响评价</td>
-                      <td className={tdLabel}>实际情况</td>
-                    </tr>
-                    <tr>
-                      <td className={tdValue} colSpan={1}></td>
-                      <td className={tdValue}></td>
-                      <td className={tdValue} colSpan={2}></td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>消防</td>
-                      <td className={tdLabel}>立项要求</td>
-                      <td className={tdReadonly} colSpan={2}>消防验收合格</td>
-                      <td className={tdLabel}>实际情况</td>
-                    </tr>
-                    <tr>
-                      <td className={tdValue}></td>
-                      <td className={tdValue}></td>
-                      <td className={tdValue} colSpan={2}></td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`}>能源</td>
-                      <td className={tdLabel}>立项要求</td>
-                      <td className={tdReadonly} colSpan={2}>节能验收合格</td>
-                      <td className={tdLabel}>实际情况</td>
-                    </tr>
-                    <tr>
-                      <td className={tdValue}></td>
-                      <td className={tdValue}></td>
-                      <td className={tdValue} colSpan={2}></td>
-                      <td className={tdValue}>
-                        <textarea rows={2} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={`${tdLabel} font-bold`} colSpan={2}>项目总评</td>
-                      <td className={tdValue} colSpan={3}>
-                        <textarea rows={3} placeholder="填写" className={`${tdInput} resize-none w-full`} />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* ====== 后评价基本信息 ====== */}
-              <div id="se-foot" className="mb-2">
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800 mb-3">
-                  <p className="font-medium mb-1">审批流程说明：</p>
-                  <p>审批人顺序：本单位分管领导（中层领导审核）→ 事业部中层领导 → 总师室领导</p>
-                </div>
-                <table className="w-full border-collapse text-xs" style={{ border: '1px solid #cbd5e1' }}>
-                  <colgroup>
-                    <col style={{ width: '12%' }} /><col style={{ width: '21%' }} />
-                    <col style={{ width: '12%' }} /><col style={{ width: '21%' }} />
-                    <col style={{ width: '12%' }} /><col style={{ width: '22%' }} />
-                  </colgroup>
-                  <tbody>
-                    <tr>
-                      <td className={tdLabel}>短信通知人</td><td className={tdReadonly}>{form.smsNotify}</td>
-                      <td className={tdLabel}>评价人</td><td className={tdReadonly}>{form.evaluator}</td>
-                      <td className={tdLabel}>应结束时间</td><td className={tdReadonly}>{form.shouldEndTime}</td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>实际评价时间</td><td className={tdReadonly}>{form.actualEvalTime}</td>
-                      <td className={tdLabel}>应确认时间</td><td className={tdReadonly}>{form.shouldConfirmTime}</td>
-                      <td className={tdLabel}>评价状态</td><td className={tdReadonly}>{form.evalStatus}</td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel}>是否延期</td><td className={tdReadonly}>{form.isDelay}</td>
-                      <td className={tdLabel}>申请后日期</td><td className={tdReadonly}>{form.delayDate || '-'}</td>
-                      <td className={tdLabel}>延期原因</td><td className={tdReadonly}>{form.delayReason || '-'}</td>
-                    </tr>
-                    <tr>
-                      <td className={tdLabel} colSpan={1}>附件上传</td>
-                      <td className={tdValue} colSpan={5}>
-                        <div className="flex items-center gap-2 px-2 py-1 border border-dashed border-slate-300 rounded cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/30 transition-colors inline-flex">
-                          <i className="ri-upload-cloud-2-line text-slate-400 text-xs" />
-                          <span className="text-xs text-slate-400">点击上传评价相关附件</span>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Bottom Actions */}
-            <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-slate-50">
-              <button onClick={() => navigate(`/project-close/post-evaluation/catalog?id=${projectId}`)}
-                className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
-                <i className="ri-arrow-left-line" />取消
+        <div className="flex-1 min-w-0 space-y-4">
+          <div className="bg-white rounded-lg border border-slate-200 px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3 min-w-0">
+              <button type="button" onClick={() => navigate(`/project-close/post-evaluation/catalog?id=${projectId}`)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer shrink-0">
+                <i className="ri-arrow-left-line text-slate-500" />
               </button>
-              <div className="flex items-center gap-2">
-                <button onClick={handleSave} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #64748b, #475569)' }}>暂存</button>
-                <button onClick={() => setShowPresentModal(true)} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>呈核</button>
-                <button onClick={() => setShowApprovalModal(true)} className="px-4 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap">审批详情</button>
-                <button onClick={handleConfirm} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}>领导确认</button>
-                <button onClick={() => setShowReturnModal(true)} className="px-4 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50 cursor-pointer whitespace-nowrap">退回</button>
-                <button onClick={() => window.print()} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
-                  <i className="ri-printer-line" />列印
-                </button>
+              <button
+                type="button"
+                onClick={openInitiationDetail}
+                className="min-w-0 text-left cursor-pointer group rounded-md px-1 -mx-1 hover:bg-sky-50/80 transition-colors"
+                title="点击查看项目立项详情"
+              >
+                <h1 className="text-base font-semibold text-slate-800 truncate group-hover:text-sky-700">
+                  （{project.projectName}）自评价报告
+                  <i className="ri-external-link-line ml-1.5 text-sm text-sky-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </h1>
+                <p className="text-[11px] text-steel-400 mt-0.5 group-hover:text-sky-600">立项号 {project.approvalNo} · 点击查看立项详情</p>
+              </button>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={openOverviewDetail}
+                className="px-3 py-1.5 text-xs text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+              >
+                <i className="ri-dashboard-3-line" />
+                项目总览
+              </button>
+              <span className={`px-2 py-0.5 rounded text-xs font-medium ${base.evalStatus === '已确认' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}`}>
+                {base.evalStatus}
+              </span>
+            </div>
+          </div>
+
+          {successMsg && (
+            <div className="px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-700 flex items-center gap-1">
+              <i className="ri-check-line" />{successMsg}
+            </div>
+          )}
+
+          <FormSection id="se-meta" title="后评价基本信息" icon="ri-user-star-line" subtitle="系统回显，不可编辑">
+            <div className={formRow2Cls}>
+              <FormField label="评价人">
+                <input value={score.evaluator || '—'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="评价类型">
+                <input value={score.evalType || '自评'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="评价时间">
+                <input value={score.evalTime || '—'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="评价部门">
+                <input value={score.evalDept || '—'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="应结束评价时间">
+                <input value={score.shouldEndTime || '—'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="实际结束时间">
+                <input value={score.actualEndTime || '—'} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-basic" title="项目基本信息" icon="ri-building-line">
+            <div className={formRow2Cls}>
+              <FormField label="项目名称" fullWidth>
+                <input value={base.projectName} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="立项号">
+                <input value={base.approvalNo} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="年度计划号">
+                <input value={base.planNo} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="项目类型">
+                <input value={base.projectType} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="提报单位">
+                <input value={base.ownerUnit} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="实施主管部门">
+                <input value={base.supervisorUnit} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <FormField label="项目负责人">
+                <input value={base.projectManager} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection
+            id="se-main"
+            title="项目主要内容"
+            icon="ri-file-text-line"
+            subtitle="系统出可改 / 填写"
+          >
+            <div className="space-y-4">
+              <FormField label="是否按原方案执行" required error={errors.followOriginal}>
+                <RadioYn
+                  name="followOriginal"
+                  value={score.followOriginal}
+                  onChange={(v) => {
+                    patchScore('followOriginal', v);
+                    if (v === '是') {
+                      setErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.hasMissing;
+                        delete next.missingCount;
+                        delete next.missingContent;
+                        delete next.missingEffective;
+                        delete next.hasChange;
+                        delete next.changeCount;
+                        delete next.changeContent;
+                        delete next.changeApproved;
+                        return next;
+                      });
+                    }
+                  }}
+                />
+              </FormField>
+              <FormField label="判断依据" fullWidth>
+                <input value={score.judgeBasis} onChange={(e) => patchScore('judgeBasis', e.target.value)} className={formInputCls()} />
+              </FormField>
+
+              {score.followOriginal === '否' && (
+                <>
+                  <div className={formRow2Cls}>
+                    <FormField label="是否有漏项" required error={errors.hasMissing}>
+                      <RadioYn name="hasMissing" value={score.hasMissing} onChange={(v) => patchScore('hasMissing', v)} />
+                    </FormField>
+                    <FormField label="漏项数量" required={score.hasMissing === '是'} error={errors.missingCount}>
+                      <input value={score.missingCount} onChange={(e) => patchScore('missingCount', e.target.value)} className={formInputCls(errors.missingCount)} placeholder="请输入漏项数量" />
+                    </FormField>
+                  </div>
+                  <FormField label="漏项内容" fullWidth topAlign required={score.hasMissing === '是'} error={errors.missingContent}>
+                    <CharBox value={score.missingContent} max={2000} onChange={(v) => patchScore('missingContent', v)} error={errors.missingContent} />
+                  </FormField>
+                  <div className={formRow2Cls}>
+                    <FormField label="漏项是否达到效果" required={score.hasMissing === '是'} error={errors.missingEffective}>
+                      <RadioYn name="missingEffective" value={score.missingEffective} onChange={(v) => patchScore('missingEffective', v)} />
+                    </FormField>
+                    <FormField label="是否有变更" required error={errors.hasChange}>
+                      <RadioYn name="hasChange" value={score.hasChange} onChange={(v) => patchScore('hasChange', v)} />
+                    </FormField>
+                  </div>
+                  <FormField label="变更数量" required={score.hasChange === '是'} error={errors.changeCount}>
+                    <input value={score.changeCount} onChange={(e) => patchScore('changeCount', e.target.value)} className={formInputCls(errors.changeCount)} placeholder="请输入变更项目数量" />
+                  </FormField>
+                  <FormField label="变更内容" fullWidth topAlign required={score.hasChange === '是'} error={errors.changeContent}>
+                    <CharBox value={score.changeContent} max={2000} onChange={(v) => patchScore('changeContent', v)} error={errors.changeContent} />
+                  </FormField>
+                  <FormField label="变更是否有公司批示" required={score.hasChange === '是'} error={errors.changeApproved}>
+                    <RadioYn name="changeApproved" value={score.changeApproved} onChange={(v) => patchScore('changeApproved', v)} />
+                  </FormField>
+                </>
+              )}
+
+              <FormField label="计划建设内容" fullWidth topAlign>
+                <CharBox value={score.planContent} max={2000} onChange={(v) => patchScore('planContent', v)} />
+              </FormField>
+              <FormField label="实现情况" fullWidth topAlign required error={errors.achieveContent}>
+                <CharBox value={score.achieveContent} max={2000} onChange={(v) => patchScore('achieveContent', v)} error={errors.achieveContent} />
+              </FormField>
+              <FormField label="差异内容" fullWidth topAlign required error={errors.diffContent}>
+                <CharBox value={score.diffContent} max={2000} onChange={(v) => patchScore('diffContent', v)} error={errors.diffContent} />
+              </FormField>
+              <FormField label="得分（满分10）" required>
+                <input type="number" step="0.01" value={score.mainScore} onChange={(e) => patchScore('mainScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-quality" title="质量情况" icon="ri-shield-check-line" subtitle="满分5，可改">
+            <div className="space-y-4">
+              <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3">
+                <p className="text-xs font-semibold text-amber-800 mb-2 flex items-center gap-1.5">
+                  <i className="ri-bookmark-line" />
+                  评分规则
+                </p>
+                <ol className="space-y-1.5 text-xs text-amber-900 leading-relaxed list-none">
+                  <li>⑴ 验收合格，取得专业肯定，及时达产达效，得5分；</li>
+                  <li>⑵ 有大的整改项目（或不合格项）或没有及时达产达效，降低设备（工程）配置及标准，每项扣1分，扣完为止。</li>
+                  <li>⑶ 未提供设备验收、热负荷试车证明的，每项扣1分。</li>
+                </ol>
               </div>
+              <FormField label="得分（满分5）" required>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={5}
+                  value={score.qualityScore}
+                  onChange={(e) => patchScore('qualityScore', Number(e.target.value) || 0)}
+                  className={`${formInputCls()} max-w-[160px]`}
+                />
+              </FormField>
+              <FormField label="完成情况" fullWidth topAlign required error={errors.qualityStatus}>
+                <CharBox
+                  value={score.qualityStatus}
+                  max={2000}
+                  onChange={(v) => patchScore('qualityStatus', v)}
+                  error={errors.qualityStatus}
+                  placeholder="请根据评分规则填写质量完成情况"
+                />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-benefit" title="效益效果/目标" icon="ri-line-chart-line" subtitle="系统出可改 / 填写">
+            <div className="space-y-4">
+              {/* 项目技术目标 */}
+              <div className={`rounded-lg border border-slate-200 p-4 space-y-3 transition-opacity ${score.techNotApplicable ? 'bg-slate-50 opacity-60' : 'bg-white'}`}>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="w-1 h-4 rounded-full bg-sky-500" />
+                    项目技术目标
+                  </h3>
+                  <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={score.techNotApplicable}
+                      onChange={(e) => patchScore('techNotApplicable', e.target.checked)}
+                      className="accent-sky-500 cursor-pointer"
+                    />
+                    不涉及
+                  </label>
+                </div>
+                <fieldset disabled={score.techNotApplicable} className="space-y-3 min-w-0 disabled:pointer-events-none">
+                  <FormField label="项目技术目标" fullWidth topAlign>
+                    <CharBox value={score.techTarget} max={2000} onChange={(v) => patchScore('techTarget', v)} rows={2} />
+                  </FormField>
+                  <FormField label="技术目标实现情况" fullWidth topAlign required={!score.techNotApplicable} error={errors.techAchieve}>
+                    <CharBox value={score.techAchieve} max={2000} onChange={(v) => patchScore('techAchieve', v)} rows={2} error={errors.techAchieve} />
+                  </FormField>
+                  <FormField label="技术目标差异率%">
+                    <input value={score.techDiffRate} onChange={(e) => patchScore('techDiffRate', e.target.value)} className={`${formInputCls()} max-w-[200px]`} />
+                  </FormField>
+                </fieldset>
+              </div>
+
+              {/* 效益效果 */}
+              <div className={`rounded-lg border border-slate-200 p-4 space-y-3 transition-opacity ${score.benefitNotApplicable ? 'bg-slate-50 opacity-60' : 'bg-white'}`}>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="w-1 h-4 rounded-full bg-emerald-500" />
+                    效益效果
+                  </h3>
+                  <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={score.benefitNotApplicable}
+                      onChange={(e) => patchScore('benefitNotApplicable', e.target.checked)}
+                      className="accent-sky-500 cursor-pointer"
+                    />
+                    不涉及
+                  </label>
+                </div>
+                <fieldset disabled={score.benefitNotApplicable} className="space-y-3 min-w-0 disabled:pointer-events-none">
+                  <FormField label="效益效果" fullWidth topAlign>
+                    <CharBox value={score.benefitEffect} max={2000} onChange={(v) => patchScore('benefitEffect', v)} rows={2} />
+                  </FormField>
+                  <FormField label="效益效果实现情况" fullWidth topAlign required={!score.benefitNotApplicable} error={errors.benefitAchieve}>
+                    <CharBox value={score.benefitAchieve} max={2000} onChange={(v) => patchScore('benefitAchieve', v)} rows={2} error={errors.benefitAchieve} />
+                  </FormField>
+                  <FormField label="效益效果差异率%">
+                    <input value={score.benefitDiffRate} onChange={(e) => patchScore('benefitDiffRate', e.target.value)} className={`${formInputCls()} max-w-[200px]`} />
+                  </FormField>
+                </fieldset>
+              </div>
+
+              {/* 其他目标 */}
+              <div className={`rounded-lg border border-slate-200 p-4 space-y-3 transition-opacity ${score.otherNotApplicable ? 'bg-slate-50 opacity-60' : 'bg-white'}`}>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                    <span className="w-1 h-4 rounded-full bg-violet-500" />
+                    其他目标
+                  </h3>
+                  <label className="inline-flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={score.otherNotApplicable}
+                      onChange={(e) => patchScore('otherNotApplicable', e.target.checked)}
+                      className="accent-sky-500 cursor-pointer"
+                    />
+                    不涉及
+                  </label>
+                </div>
+                <fieldset disabled={score.otherNotApplicable} className="space-y-3 min-w-0 disabled:pointer-events-none">
+                  <FormField label="其他目标" fullWidth topAlign>
+                    <CharBox value={score.otherTarget} max={2000} onChange={(v) => patchScore('otherTarget', v)} rows={2} />
+                  </FormField>
+                  <FormField label="其他目标实现情况" fullWidth topAlign required={!score.otherNotApplicable} error={errors.otherAchieve}>
+                    <CharBox value={score.otherAchieve} max={2000} onChange={(v) => patchScore('otherAchieve', v)} rows={2} error={errors.otherAchieve} />
+                  </FormField>
+                  <FormField label="其他目标差异率%">
+                    <input value={score.otherDiffRate} onChange={(e) => patchScore('otherDiffRate', e.target.value)} className={`${formInputCls()} max-w-[200px]`} />
+                  </FormField>
+                </fieldset>
+              </div>
+
+              <div className={formRow2Cls}>
+                <FormField label="效益说明" fullWidth topAlign>
+                  <CharBox value={score.benefitRemark} max={2000} onChange={(v) => patchScore('benefitRemark', v)} rows={2} />
+                </FormField>
+                <FormField label="得分（满分50）" required>
+                  <input type="number" step="0.01" value={score.benefitScore} onChange={(e) => patchScore('benefitScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+                </FormField>
+              </div>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-cost" title="费用控制" icon="ri-money-cny-circle-line" subtitle="满分25，可改">
+            <div className="space-y-4">
+              <div className={formRow2Cls}>
+                <FormField label="立项申报金额">
+                  <input value={fmtCurrency(score.originCost)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="增补费用合计">
+                  <input value={fmtCurrency(score.supplementCost)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="立项批复金额">
+                  <input value={fmtCurrency(totalCost)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="项目实际金额" required>
+                  <input type="number" value={score.actualCost} onChange={(e) => patchScore('actualCost', Number(e.target.value) || 0)} className={formInputCls()} />
+                </FormField>
+              </div>
+              <FormField label="费用取值说明" fullWidth>
+                <input value={score.costValueRemark} readOnly className={formInputCls(undefined, { readonly: true })} />
+              </FormField>
+              <div className={formRow2Cls}>
+                <FormField label="节超率%">
+                  <input value={String(costDiffRate)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="节超额/超支额(元)">
+                  <input value={fmtCurrency(costDiffAmt)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="是否超项">
+                  <RadioYn name="overItem" value={score.overItem} onChange={(v) => patchScore('overItem', v)} />
+                </FormField>
+                <FormField label="超项金额(元)">
+                  <input value={score.overItemAmount} onChange={(e) => patchScore('overItemAmount', e.target.value)} className={formInputCls()} placeholder="请输入超项金额(元)" />
+                </FormField>
+              </div>
+              <FormField label="费用说明" fullWidth topAlign>
+                <CharBox value={score.costRemark} max={2000} onChange={(v) => patchScore('costRemark', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（满分25）" required>
+                <input type="number" step="0.01" value={score.costScore} onChange={(e) => patchScore('costScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-duration" title="工期控制" icon="ri-timer-line" subtitle="满分10，可改">
+            <div className="space-y-4">
+              <div className={formRow2Cls}>
+                <FormField label="立项工期(天)">
+                  <input type="number" value={score.planDays} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="实际工期(天)" required>
+                  <input type="number" step="0.01" value={score.actualDays} onChange={(e) => patchScore('actualDays', Number(e.target.value) || 0)} className={formInputCls()} />
+                </FormField>
+                <FormField label="节超率%">
+                  <input value={String(durationDiffRate)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+                <FormField label="超期天数">
+                  <input value={String(overdueDays)} readOnly className={formInputCls(undefined, { readonly: true })} />
+                </FormField>
+              </div>
+              <FormField label="工期说明" fullWidth topAlign>
+                <CharBox value={score.durationRemark} max={2000} onChange={(v) => patchScore('durationRemark', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（满分10）" required>
+                <input type="number" step="0.01" value={score.durationScore} onChange={(e) => patchScore('durationScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-safety" title="安全" icon="ri-alarm-warning-line" subtitle="-30~0，可改">
+            <div className="space-y-4">
+              <div className={formRow2Cls}>
+                <FormField label="安全施工情况是否正常">
+                  <RadioYn name="safetyNormal" value={score.safetyNormal} onChange={(v) => patchScore('safetyNormal', v)} />
+                </FormField>
+                <FormField label="项目安全设施是否到位">
+                  <RadioYn name="safetyFacility" value={score.safetyFacility} onChange={(v) => patchScore('safetyFacility', v)} />
+                </FormField>
+                <FormField label="有无重伤及以上事故">
+                  <RadioYn name="hasSeriousAccident" value={score.hasSeriousAccident} onChange={(v) => patchScore('hasSeriousAccident', v)} />
+                </FormField>
+              </div>
+              <FormField label="安全说明" fullWidth topAlign>
+                <CharBox value={score.safetyRemark} max={2000} onChange={(v) => patchScore('safetyRemark', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（-30~0）" required>
+                <input type="number" step="0.01" value={score.safetyScore} onChange={(e) => patchScore('safetyScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-innovate" title="创新" icon="ri-lightbulb-flash-line" subtitle="-1~3，可改">
+            <div className="space-y-4">
+              <FormField label="创新点名称" fullWidth>
+                <input value={score.innovateItem} onChange={(e) => patchScore('innovateItem', e.target.value)} className={formInputCls()} />
+              </FormField>
+              <FormField label="是否达到原方案创新点">
+                <RadioYn name="innovateReached" value={score.innovateReached} onChange={(v) => patchScore('innovateReached', v)} />
+              </FormField>
+              <FormField label="创新点说明" fullWidth topAlign>
+                <CharBox value={score.innovateRemark} max={2000} onChange={(v) => patchScore('innovateRemark', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="创新奖项">
+                <input value={score.innovateAward} onChange={(e) => patchScore('innovateAward', e.target.value)} className={formInputCls()} />
+              </FormField>
+              <FormField label="创新奖励说明" fullWidth topAlign>
+                <CharBox value={score.innovateAwardRemark} max={2000} onChange={(v) => patchScore('innovateAwardRemark', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（-1~3）" required>
+                <input type="number" step="0.01" value={score.innovateScore} onChange={(e) => patchScore('innovateScore', Number(e.target.value) || 0)} className={`${formInputCls()} max-w-[160px]`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-lesson" title="经验教训" icon="ri-book-open-line" subtitle="-2~0，选填">
+            <div className="space-y-4">
+              <FormField label="主要经验教训" fullWidth topAlign>
+                <CharBox value={score.lessonContent} max={2000} onChange={(v) => patchScore('lessonContent', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（-2~0）">
+                <input
+                  type="number"
+                  step="0.01"
+                  value={score.lessonScore}
+                  readOnly
+                  className={`${formInputCls(undefined, { readonly: true })} max-w-[160px]`}
+                />
+                <p className="text-[10px] text-steel-400 mt-1">系统带出，不可修改</p>
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-suggest" title="项目建议" icon="ri-chat-quote-line" subtitle="-2~0，选填">
+            <div className="space-y-4">
+              <FormField label="项目建议" fullWidth topAlign>
+                <CharBox value={score.suggestContent} max={2000} onChange={(v) => patchScore('suggestContent', v)} placeholder="选填" />
+              </FormField>
+              <FormField label="得分（-2~0）">
+                <input
+                  type="number"
+                  step="0.01"
+                  value={score.suggestScore}
+                  readOnly
+                  className={`${formInputCls(undefined, { readonly: true })} max-w-[160px]`}
+                />
+                <p className="text-[10px] text-steel-400 mt-1">系统带出，不可修改</p>
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-total" title="总分" icon="ri-calculator-line" subtitle="算分带出，可改">
+            <div className={formRow2Cls}>
+              <FormField label="总分" required>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={displayTotal}
+                  onChange={(e) => patchScore('totalScoreOverride', Number(e.target.value))}
+                  className={`${formInputCls()} max-w-[180px]`}
+                />
+                <p className="text-[10px] text-steel-400 mt-1">系统合计 {calcTotal}，可手工调整</p>
+              </FormField>
+              <FormField label="等级">
+                <div className="flex items-center gap-2 h-9">
+                  <input value={grade?.label || '—'} readOnly className={`${formInputCls(undefined, { readonly: true })} max-w-[160px]`} />
+                  {grade && <span className={`px-2 py-0.5 rounded text-xs font-medium ${grade.cls}`}>{grade.label}</span>}
+                </div>
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-env" title="环保 / 消防 / 能源" icon="ri-leaf-line" subtitle="系统出可改 / 填写">
+            <div className="space-y-4">
+              <FormField label="环保立项要求" fullWidth topAlign>
+                <CharBox value={score.envRequire} max={500} onChange={(v) => patchScore('envRequire', v)} rows={2} />
+              </FormField>
+              <FormField label="环保实际情况" fullWidth topAlign required>
+                <CharBox value={score.envActual} max={2000} onChange={(v) => patchScore('envActual', v)} />
+              </FormField>
+              <FormField label="消防立项要求" fullWidth topAlign>
+                <CharBox value={score.fireRequire} max={500} onChange={(v) => patchScore('fireRequire', v)} rows={2} />
+              </FormField>
+              <FormField label="消防实际情况" fullWidth topAlign required>
+                <CharBox value={score.fireActual} max={2000} onChange={(v) => patchScore('fireActual', v)} />
+              </FormField>
+              <FormField label="能源立项要求" fullWidth topAlign>
+                <CharBox value={score.energyRequire} max={500} onChange={(v) => patchScore('energyRequire', v)} rows={2} />
+              </FormField>
+              <FormField label="能源实际情况" fullWidth topAlign required>
+                <CharBox value={score.energyActual} max={2000} onChange={(v) => patchScore('energyActual', v)} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <FormSection id="se-overall" title="项目总评" icon="ri-file-list-2-line">
+            <FormField label="项目总评" fullWidth topAlign required>
+              <CharBox value={score.overallComment} max={2000} onChange={(v) => patchScore('overallComment', v)} />
+            </FormField>
+          </FormSection>
+
+          <FormSection id="se-evalinfo" title="评价信息" icon="ri-information-line">
+            <div className={formRow2Cls}>
+              <FormField label="评价部门">
+                <input value={score.evalDept} onChange={(e) => patchScore('evalDept', e.target.value)} className={formInputCls()} />
+              </FormField>
+              <FormField label="评价时间">
+                <input type="date" value={score.evalTime} onChange={(e) => patchScore('evalTime', e.target.value)} className={`${formInputCls()} cursor-pointer`} />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <div id="se-attach">
+            <AttachmentUploadSection
+              majorType={project.projectType}
+              uploads={uploads}
+              onChange={setUploads}
+              errors={{}}
+              sectionRef={() => undefined}
+              configs={selfEvalAttachmentConfigs as AttachmentConfig[]}
+              sourceLabel="项目后评价 · 自评填报所需附件"
+            />
+          </div>
+
+          <div className="bg-white rounded-lg border border-slate-200 px-5 py-3 flex items-center justify-between gap-2 flex-wrap sticky bottom-0 z-10 shadow-sm">
+            <button type="button" onClick={() => navigate(`/project-close/post-evaluation/catalog?id=${projectId}`)} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">取消</button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button type="button" onClick={handleSave} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #64748b, #475569)' }}>暂存</button>
+              <button type="button" onClick={() => setShowSubmitModal(true)} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>提交</button>
+              <button type="button" onClick={() => setShowApprovalModal(true)} className="px-4 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap">审批详情</button>
+              <button type="button" onClick={() => window.print()} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
+                <i className="ri-printer-line" />列印
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Present Modal */}
-      {showPresentModal && <PresentModal onClose={() => setShowPresentModal(false)} onSubmit={handlePresentSubmit} />}
+      {showSubmitModal && <SubmitModal onClose={() => setShowSubmitModal(false)} onSubmit={handleSubmitConfirm} />}
 
-      {/* Approval Detail Modal */}
       {showApprovalModal && (
         <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh]" onClick={() => setShowApprovalModal(false)}>
-          <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[580px] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[580px] max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
               <h2 className="text-base font-semibold text-slate-800">审批详情 - 自评</h2>
-              <button onClick={() => setShowApprovalModal(false)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer"><i className="ri-close-line text-slate-500" /></button>
+              <button type="button" onClick={() => setShowApprovalModal(false)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer">
+                <i className="ri-close-line text-slate-500" />
+              </button>
             </div>
             <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2 text-xs">
               <div><span className="text-slate-500">审批单号：</span><span className="text-slate-800 font-medium">{approvalDetail.approvalNo}</span></div>
@@ -658,16 +1045,13 @@ export default function SelfEvalPage() {
               <div className="relative pl-8">
                 <div className="absolute left-3 top-1 bottom-1 w-0.5 bg-slate-200" />
                 {approvalDetail.nodes.map((node, idx) => {
-                  const isApproved = node.status === 'approved', isRejected = node.status === 'rejected', isProcessing = node.status === 'processing';
-                  const sc = isApproved ? 'bg-emerald-500' : isRejected ? 'bg-red-500' : isProcessing ? 'bg-amber-500' : 'bg-slate-300';
-                  const tc = isApproved ? 'text-emerald-600' : isRejected ? 'text-red-600' : isProcessing ? 'text-amber-600' : 'text-slate-400';
-                  const bc = isApproved ? 'border-emerald-100' : isRejected ? 'border-red-100' : isProcessing ? 'border-amber-100' : 'border-slate-100';
+                  const ok = node.status === 'approved';
                   return (
-                    <div key={idx} className={`relative mb-3 last:mb-0 p-3 rounded-md border ${bc}`}>
-                      <div className={`absolute -left-[22px] top-3 w-3 h-3 rounded-full border-2 border-white ${sc}`} />
+                    <div key={idx} className="relative mb-3 last:mb-0 p-3 rounded-md border border-slate-100">
+                      <div className={`absolute -left-[22px] top-3 w-3 h-3 rounded-full border-2 border-white ${ok ? 'bg-emerald-500' : 'bg-slate-300'}`} />
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-semibold text-slate-800">{node.seq}. {node.nodeName}</span>
-                        <span className={`text-xs font-medium ${tc}`}>{isApproved ? '已通过' : isRejected ? '已驳回' : isProcessing ? '审批中' : '待审批'}</span>
+                        <span className={`text-xs font-medium ${ok ? 'text-emerald-600' : 'text-slate-400'}`}>{ok ? '已通过' : '待审批'}</span>
                       </div>
                       <p className="text-xs text-slate-600">审批人：{node.reviewer}</p>
                       {node.opinion && <p className="text-xs text-slate-500 mt-1">意见：{node.opinion}</p>}
@@ -678,43 +1062,7 @@ export default function SelfEvalPage() {
               </div>
             </div>
             <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
-              <button onClick={() => setShowApprovalModal(false)} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Return Modal */}
-      {showReturnModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh]" onClick={() => setShowReturnModal(false)}>
-          <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[480px]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <h2 className="text-base font-semibold text-slate-800">退回</h2>
-              <button onClick={() => setShowReturnModal(false)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer"><i className="ri-close-line text-slate-500" /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div>
-                <label className="text-xs text-slate-600 mb-1 block">退回节点 <span className="text-red-500">*</span></label>
-                <select value={returnNode} onChange={e => setReturnNode(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                  <option value="">请选择退回节点</option>
-                  <option value="自评">自评</option>
-                  <option value="环保评价">环保评价</option>
-                  <option value="安全评价">安全评价</option>
-                  <option value="效防评价">效防评价</option>
-                  <option value="节能评价">节能评价</option>
-                  <option value="经济效益评价">经济效益评价</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-600 mb-1 block">退回原因 <span className="text-red-500">*</span></label>
-                <textarea value={returnReason} onChange={e => setReturnReason(e.target.value)} rows={3}
-                  placeholder="请输入退回原因" className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none" />
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200">
-              <button onClick={() => { setShowReturnModal(false); setReturnReason(''); setReturnNode(''); }} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">取消</button>
-              <button onClick={handleReturn} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)' }}>确认退回</button>
+              <button type="button" onClick={() => setShowApprovalModal(false)} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">关闭</button>
             </div>
           </div>
         </div>

@@ -40,6 +40,12 @@ const OwnerSupplyProjectListPage = lazy(() => import("../pages/project-execute/o
 const OwnerSupplyDetailPage = lazy(() => import("../pages/project-execute/owner-supply/detail/page"));
 const ContractBreachContractListPage = lazy(() => import("../pages/project-execute/contract-breach/contract-list/page"));
 const ContractBreachChecklistPage = lazy(() => import("../pages/project-execute/contract-breach/checklist/page"));
+const VisualProgressContractListPage = lazy(() => import("../pages/project-execute/visual-progress/contract-list/page"));
+const VisualProgressListPage = lazy(() => import("../pages/project-execute/visual-progress/list/page"));
+const VisualProgressDetailPage = lazy(() => import("../pages/project-execute/visual-progress/detail/page"));
+const VisualProgressPhotosPage = lazy(() => import("../pages/project-execute/visual-progress/photos/page"));
+const VisualProgressAcceptPage = lazy(() => import("../pages/project-execute/visual-progress/accept/page"));
+const VisualProgressConfirmSheetPage = lazy(() => import("../pages/project-execute/visual-progress/confirm-sheet/page"));
 const ProjectPrepareListPage = lazy(() => import("../pages/project-prepare/project-management/list/page"));
 const MemberListPage = lazy(() => import("../pages/project-prepare/project-management/members/page"));
 const EstimateListPage = lazy(() => import("../pages/project-prepare/estimate-management/list/page"));
@@ -83,8 +89,12 @@ const AgreementFormPage = lazy(() => import("../pages/project-sporadic/agreement
 const AgreementReviewPage = lazy(() => import("../pages/project-sporadic/agreement-review/page"));
 const AgreementIssuePage = lazy(() => import("../pages/project-sporadic/agreement-issue/page"));
 const AgreementIssueFormPage = lazy(() => import("../pages/project-sporadic/agreement-issue/form/page"));
-const SporadicPaymentPage = lazy(() => import("../pages/project-sporadic/payment/page"));
 const SporadicExecutionPage = lazy(() => import("../pages/project-sporadic/execution/page"));
+const SporadicLaborPage = lazy(() => import("../pages/project-sporadic/labor/page"));
+const SporadicImageProgressPage = lazy(() => import("../pages/project-sporadic/image-progress/page"));
+const SporadicCompletionFilingPage = lazy(() => import("../pages/project-sporadic/completion-filing/page"));
+const SporadicOverviewPage = lazy(() => import("../pages/project-sporadic/overview/page"));
+const SporadicOverviewContractPage = lazy(() => import("../pages/project-sporadic/overview/contract/page"));
 const ContractDocumentListPage = lazy(() => import("../pages/project-contract/document/list/page"));
 const ContractDocumentFormPage = lazy(() => import("../pages/project-contract/document/form/page"));
 const ContractDocumentDetailPage = lazy(() => import("../pages/project-contract/document/detail/page"));
@@ -103,23 +113,33 @@ const PostEvalCatalogPage = lazy(() => import("../pages/project-close/post-evalu
 const PostEvalSelfPage = lazy(() => import("../pages/project-close/post-evaluation/self-eval/page"));
 const PostEvalProfPage = lazy(() => import("../pages/project-close/post-evaluation/prof-eval/page"));
 const PostEvalCompPage = lazy(() => import("../pages/project-close/post-evaluation/comp-eval/page"));
+const PostEvalReportPage = lazy(() => import("../pages/project-close/post-evaluation/report/page"));
+const AssetTransferOverviewPage = lazy(() => import("../pages/asset-transfer/overview/page"));
+const AssetInventoryPage = lazy(() => import("../pages/asset-transfer/inventory/page"));
+const AssetUnitPage = lazy(() => import("../pages/asset-transfer/units/page"));
+const PreTransferPage = lazy(() => import("../pages/asset-transfer/pre-transfer/page"));
+const SettlementPage = lazy(() => import("../pages/asset-transfer/settlement/page"));
+const FinalTransferPage = lazy(() => import("../pages/asset-transfer/final/page"));
+const AssetCardProjectPage = lazy(() => import("../pages/asset-transfer/cards/page"));
+const AssetCardBoardPage = lazy(() => import("../pages/asset-transfer/cards/board/page"));
+const FixedAssetKnowledgePage = lazy(() => import("../pages/asset-transfer/knowledge/page"));
 const KnowledgeBasePage = lazy(() => import("../pages/engineering-think-tank/knowledge-base/page"));
 const ArchiveConfigPage = lazy(() => import("../pages/project-archive/config/page"));
 const ArchiveConfigPreviewPage = lazy(() => import("../pages/project-archive/config/preview/page"));
 const ArchiveManagementListPage = lazy(() => import("../pages/project-archive/management/list/page"));
 const ArchiveManagementDetailPage = lazy(() => import("../pages/project-archive/management/detail/page"));
 const ProjectProgressListPage = lazy(() => import("../pages/project-execute/progress/list/page"));
+const ProjectProgressDetailPage = lazy(() => import("../pages/project-execute/progress/detail/page"));
 const WeeklyMonthlyPage = lazy(() => import("../pages/project-execute/progress/weekly-monthly/page"));
 const ReportDetailPage2 = lazy(() => import("../pages/project-execute/progress/weekly-monthly/detail/page"));
 const ProgressReportPage = lazy(() => import("../pages/project-execute/progress/report/page"));
 const ProjectGanttPage = lazy(() => import("../pages/project-execute/progress/gantt/page"));
 const ArchiveManagementPreviewPage = lazy(() => import("../pages/project-archive/management/preview/page"));
-const MonitorConfigListPage = lazy(() => import("../pages/system-config/monitor-config/page"));
-const MonitorDeviceConfigPage = lazy(() => import("../pages/system-config/monitor-config/config/page"));
 const ApprovalPermitConfigPage = lazy(() => import("../pages/system-config/approval-permit-config/page"));
 const LeadershipTeamConfigPage = lazy(() => import("../pages/system-config/leadership-team-config/page"));
 const CommencementCheckConfigPage = lazy(() => import("../pages/system-config/commencement-check-config/page"));
 const AssessmentItemConfigPage = lazy(() => import("../pages/system-config/assessment-item/page"));
+const PostEvaluationConfigPage = lazy(() => import("../pages/system-config/post-evaluation-config/page"));
 const CompletionProjectListPage = lazy(() => import("../pages/project-execute/completion/project-list/page"));
 const TechRenovationListPage = lazy(() => import("../pages/project-execute/completion/tech-renovation/page"));
 const CompletionApplicationListPage = lazy(() => import("../pages/project-execute/completion/application-list/page"));
@@ -276,6 +296,30 @@ const routes: RouteObject[] = [
   {
     path: "/project-initiation/plan-deferral/form",
     element: <InitPlanDeferralFormPage />,
+  },
+  {
+    path: "/project-execute/visual-progress",
+    element: <VisualProgressContractListPage />,
+  },
+  {
+    path: "/project-execute/visual-progress/list",
+    element: <VisualProgressListPage />,
+  },
+  {
+    path: "/project-execute/visual-progress/detail",
+    element: <VisualProgressDetailPage />,
+  },
+  {
+    path: "/project-execute/visual-progress/photos",
+    element: <VisualProgressPhotosPage />,
+  },
+  {
+    path: "/project-execute/visual-progress/accept",
+    element: <VisualProgressAcceptPage />,
+  },
+  {
+    path: "/project-execute/visual-progress/confirm-sheet",
+    element: <VisualProgressConfirmSheetPage />,
   },
   {
     path: "/project-execute/safety-issues",
@@ -482,6 +526,26 @@ const routes: RouteObject[] = [
     element: <FrameworkContractPage />,
   },
   {
+    path: "/project-sporadic/framework-contract/form",
+    element: <ContractDocumentFormPage />,
+  },
+  {
+    path: "/project-sporadic/framework-contract/detail",
+    element: <ContractDocumentDetailPage />,
+  },
+  {
+    path: "/project-sporadic/framework-contract/overview",
+    element: <ContractOverviewDetailPage />,
+  },
+  {
+    path: "/project-sporadic/framework-contract/supplement",
+    element: <ContractSupplementListPage />,
+  },
+  {
+    path: "/project-sporadic/framework-contract/amount-supplement",
+    element: <ContractAmountSupplementListPage />,
+  },
+  {
     path: "/project-sporadic/agreement-declare",
     element: <AgreementDeclarePage />,
   },
@@ -502,13 +566,30 @@ const routes: RouteObject[] = [
     element: <AgreementIssueFormPage />,
   },
   {
-    path: "/project-sporadic/payment",
-    element: <SporadicPaymentPage />,
-  },
-  {
     path: "/project-sporadic/execution",
     element: <SporadicExecutionPage />,
   },
+  {
+    path: "/project-sporadic/labor",
+    element: <SporadicLaborPage />,
+  },
+  {
+    path: "/project-sporadic/image-progress",
+    element: <SporadicImageProgressPage />,
+  },
+  {
+    path: "/project-sporadic/completion-filing",
+    element: <SporadicCompletionFilingPage />,
+  },
+  {
+    path: "/project-sporadic/overview",
+    element: <SporadicOverviewPage />,
+  },
+  {
+    path: "/project-sporadic/overview/contract",
+    element: <SporadicOverviewContractPage />,
+  },
+
   {
     path: "/project-contract/document",
     element: <ContractDocumentListPage />,
@@ -582,6 +663,19 @@ const routes: RouteObject[] = [
     element: <PostEvalCompPage />,
   },
   {
+    path: "/project-close/post-evaluation/report",
+    element: <PostEvalReportPage />,
+  },
+  { path: "/asset-transfer/overview", element: <AssetTransferOverviewPage /> },
+  { path: "/asset-transfer/inventory", element: <AssetInventoryPage /> },
+  { path: "/asset-transfer/units", element: <AssetUnitPage /> },
+  { path: "/asset-transfer/pre", element: <PreTransferPage /> },
+  { path: "/asset-transfer/settlement", element: <SettlementPage /> },
+  { path: "/asset-transfer/final", element: <FinalTransferPage /> },
+  { path: "/asset-transfer/cards", element: <AssetCardProjectPage /> },
+  { path: "/asset-transfer/cards/board", element: <AssetCardBoardPage /> },
+  { path: "/asset-transfer/knowledge", element: <FixedAssetKnowledgePage /> },
+  {
     path: "/engineering-think-tank/knowledge-base",
     element: <KnowledgeBasePage />,
   },
@@ -608,6 +702,10 @@ const routes: RouteObject[] = [
   {
     path: "/project-execute/progress",
     element: <ProjectProgressListPage />,
+  },
+  {
+    path: "/project-execute/progress/detail",
+    element: <ProjectProgressDetailPage />,
   },
   {
     path: "/project-execute/progress/weekly-monthly",
@@ -642,14 +740,6 @@ const routes: RouteObject[] = [
     element: <CompletionApplicationFormPage />,
   },
   {
-    path: "/system-config/monitor-config",
-    element: <MonitorConfigListPage />,
-  },
-  {
-    path: "/system-config/monitor-config/config",
-    element: <MonitorDeviceConfigPage />,
-  },
-  {
     path: "/system-config/approval-permit-config",
     element: <ApprovalPermitConfigPage />,
   },
@@ -664,6 +754,10 @@ const routes: RouteObject[] = [
   {
     path: "/system-config/assessment-item",
     element: <AssessmentItemConfigPage />,
+  },
+  {
+    path: "/system-config/post-evaluation-config",
+    element: <PostEvaluationConfigPage />,
   },
   {
     path: "*",

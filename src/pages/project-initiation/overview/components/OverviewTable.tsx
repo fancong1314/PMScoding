@@ -13,6 +13,22 @@ interface Props {
   onToggleSelectRow: (id: string) => void;
   onView: (record: InitiationOverviewRecord) => void;
   onViewLog: (record: InitiationOverviewRecord) => void;
+  /** 自定义操作列；不传则使用总览默认「详情 / 操作记录」 */
+  renderActions?: (record: InitiationOverviewRecord) => ReactNode;
+  /** 操作列宽度，默认 140 */
+  actionWidth?: number;
+  /** 操作列前追加的业务字段列（如审批状态），不得塞进操作列 */
+  extraColumns?: {
+    key: string;
+    title: ReactNode;
+    width: number;
+    align?: 'left' | 'center' | 'right';
+    render: (record: InitiationOverviewRecord) => ReactNode;
+  }[];
+  /** 金额列表头文案，默认「立项申报金额（万元）」 */
+  budgetAmountLabel?: string;
+  /** 是否展示「竣工时间」列（提前后评价等场景） */
+  showCompletionDate?: boolean;
 }
 
 const CHECK_W = 44;
@@ -108,13 +124,23 @@ export default function OverviewTable({
   records, selectedRows, pageOffset,
   totalCount, totalBudget, totalActual,
   onToggleSelectAll, onToggleSelectRow, onView, onViewLog,
+  renderActions,
+  actionWidth = ACTION_W,
+  extraColumns = [],
+  budgetAmountLabel = '立项申报金额（万元）',
+  showCompletionDate = false,
 }: Props) {
   const hBg = '#f5f7fa';
   const footBg = '#eef6ff';
   const isAllSelected = records.length > 0 && records.every((r) => selectedRows.includes(r.id));
   const isIndeterminate = selectedRows.length > 0 && !isAllSelected;
   const nameLeft = CHECK_W + SEQ_W;
-  const totalW = CHECK_W + SEQ_W + NAME_W + 110 + 110 + 110 + 140 + 110 + 150 + 150 + 160 + 200 + ACTION_W;
+  const actW = actionWidth;
+  const extraW = extraColumns.reduce((s, c) => s + c.width, 0);
+  const completionW = showCompletionDate ? 120 : 0;
+  const colCount = 13 + (showCompletionDate ? 1 : 0) + extraColumns.length;
+  const totalW =
+    CHECK_W + SEQ_W + NAME_W + 110 + 110 + 110 + 140 + 110 + 150 + 150 + 160 + 200 + completionW + extraW + actW;
 
   return (
     <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
@@ -133,7 +159,11 @@ export default function OverviewTable({
             <col style={{ width: 150 }} />
             <col style={{ width: 160 }} />
             <col style={{ width: 200 }} />
-            <col style={{ width: ACTION_W }} />
+            {showCompletionDate && <col style={{ width: completionW }} />}
+            {extraColumns.map((c) => (
+              <col key={c.key} style={{ width: c.width }} />
+            ))}
+            <col style={{ width: actW }} />
           </colgroup>
           <thead>
             <tr>
@@ -161,7 +191,7 @@ export default function OverviewTable({
               <th className={`${thCls} text-left`} style={{ backgroundColor: hBg }}>项目类型</th>
               <th className={`${thCls} text-left`} style={{ backgroundColor: hBg }}>立项日期</th>
               <th className={`${thCls} text-right`} style={{ backgroundColor: hBg }}>
-                立项申报金额（万元）
+                {budgetAmountLabel}
                 <InfoTip text="增补后的项目金额" />
               </th>
               <th className={`${thCls} text-right`} style={{ backgroundColor: hBg }}>
@@ -173,6 +203,24 @@ export default function OverviewTable({
                 计划开/完工时间
                 <InfoTip text="项目计划开工日期至计划完工日期" />
               </th>
+              {showCompletionDate && (
+                <th className={`${thCls} text-left`} style={{ backgroundColor: hBg }}>
+                  竣工时间
+                </th>
+              )}
+              {extraColumns.map((c) => {
+                const alignCls =
+                  c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right' : 'text-left';
+                return (
+                  <th
+                    key={c.key}
+                    className={`${thCls} ${alignCls}`}
+                    style={{ backgroundColor: hBg }}
+                  >
+                    {c.title}
+                  </th>
+                );
+              })}
               <th className={`${thCls} text-center px-2 border-l`}
                 style={{ position: 'sticky', right: 0, zIndex: 21, backgroundColor: hBg, boxShadow: '-2px 0 6px -2px rgba(0,0,0,0.1)' }}>
                 操作
@@ -182,7 +230,7 @@ export default function OverviewTable({
           <tbody>
             {records.length === 0 ? (
               <tr>
-                <td colSpan={13} className="px-3 py-16 text-center text-sm text-steel-400">
+                <td colSpan={colCount} className="px-3 py-16 text-center text-sm text-steel-400">
                   暂无符合条件的项目
                 </td>
               </tr>
@@ -241,25 +289,43 @@ export default function OverviewTable({
                     <td className={`${tdCls} text-steel-500`}>
                       {r.startDate} 至 {r.endDate}
                     </td>
+                    {showCompletionDate && (
+                      <td className={`${tdCls} text-steel-500`}>
+                        {r.completionDate || '—'}
+                      </td>
+                    )}
+                    {extraColumns.map((c) => {
+                      const alignCls =
+                        c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right' : 'text-left';
+                      return (
+                        <td key={c.key} className={`${tdCls} ${alignCls}`}>
+                          {c.render(r)}
+                        </td>
+                      );
+                    })}
                     <td className={`${tdCls} text-center px-2 border-l`}
                       style={{ position: 'sticky', right: 0, zIndex: 10, backgroundColor: rowBg, boxShadow: '-2px 0 6px -2px rgba(0,0,0,0.06)' }}>
-                      <div className="inline-flex items-center justify-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => onView(r)}
-                          className="px-1.5 py-1 text-xs rounded cursor-pointer whitespace-nowrap text-sky-600 hover:bg-sky-50"
-                        >
-                          详情
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onViewLog(r)}
-                          className="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-steel-400 hover:text-steel-700 cursor-pointer"
-                          title="操作记录"
-                        >
-                          <i className="ri-history-line text-sm" />
-                        </button>
-                      </div>
+                      {renderActions ? (
+                        renderActions(r)
+                      ) : (
+                        <div className="inline-flex items-center justify-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onView(r)}
+                            className="px-1.5 py-1 text-xs rounded cursor-pointer whitespace-nowrap text-sky-600 hover:bg-sky-50"
+                          >
+                            详情
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onViewLog(r)}
+                            className="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-100 text-steel-400 hover:text-steel-700 cursor-pointer"
+                            title="操作记录"
+                          >
+                            <i className="ri-history-line text-sm" />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -287,7 +353,11 @@ export default function OverviewTable({
                   style={{ backgroundColor: footBg }}>
                   {totalActual.toFixed(2)}
                 </td>
-                <td colSpan={2} className="border-t border-sky-100" style={{ backgroundColor: footBg }} />
+                <td
+                  colSpan={2 + (showCompletionDate ? 1 : 0) + extraColumns.length}
+                  className="border-t border-sky-100"
+                  style={{ backgroundColor: footBg }}
+                />
                 <td className="border-t border-l border-sky-100"
                   style={{ position: 'sticky', right: 0, zIndex: 11, backgroundColor: footBg, boxShadow: '-2px 0 6px -2px rgba(0,0,0,0.06)' }} />
               </tr>

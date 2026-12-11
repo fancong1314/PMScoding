@@ -65,7 +65,8 @@ export interface ArchiveTreeNode {
 
 export const MEETING_CONTRACT_ID = 'meeting';
 export const MEETING_SOURCE = '会议纪要';
-export const ARCHIVE_MGMT_STORAGE_KEY = 'pms_archive_mgmt_v2';
+/** v4：强制重载关键阶段演示附件（修复空缓存覆盖 seed） */
+export const ARCHIVE_MGMT_STORAGE_KEY = 'pms_archive_mgmt_v4';
 
 export const archiveProjects: ArchiveProject[] = [
   { id: 'ap-1', approvalNo: 'LX-2024-001', projectName: '炼铁厂高炉营缮工程', projectType: '技改项目', contractCount: 8, attachmentTotal: 186, archivedCount: 152, pendingCount: 34, completeness: 81.7, lastUpdated: '2026-05-28' },
@@ -117,7 +118,218 @@ function meetingAtt(
   };
 }
 
-const seedAttachments: Record<string, ArchiveAttachment[]> = {
+function stageAtt(
+  id: string,
+  projectId: string,
+  opts: {
+    contractId: string;
+    contractNo: string;
+    contractName: string;
+    nodePath: string;
+    bizCode?: string;
+    sourceFunction: string;
+    attachmentName: string;
+    docName: string;
+    format: string;
+    size: string;
+    uploader: string;
+    uploadTime: string;
+    archiveStatus?: '已归档' | '未归档';
+    required?: boolean;
+    version?: string;
+    origin?: ArchiveOrigin;
+  },
+): ArchiveAttachment {
+  return {
+    id,
+    projectId,
+    contractId: opts.contractId,
+    contractNo: opts.contractNo,
+    contractName: opts.contractName,
+    nodePath: opts.nodePath,
+    bizCode: opts.bizCode,
+    attachmentName: opts.attachmentName,
+    docName: opts.docName,
+    format: opts.format,
+    size: opts.size,
+    version: opts.version || 'V1',
+    uploader: opts.uploader,
+    uploadTime: opts.uploadTime,
+    archiveStatus: opts.archiveStatus || '已归档',
+    required: opts.required ?? true,
+    sourceFunction: opts.sourceFunction,
+    origin: opts.origin || 'business',
+  };
+}
+
+/** 关键阶段演示附件：年度计划申报 / 立项申请 / 立项审查 / 费用增补 / 合同开工 / 合同完工 / 合同验收 + 会议纪要 */
+function buildLifecycleAttachments(
+  projectId: string,
+  shortName: string,
+  uploader: string,
+  mainContract: { id: string; no: string; name: string },
+): ArchiveAttachment[] {
+  const p = projectId;
+  const sn = shortName;
+  const u = uploader;
+  const c = mainContract;
+  return [
+    // —— 年度计划申报 ——
+    stageAtt(`${p}-plan-1`, p, {
+      contractId: 'ph-plan', contractNo: '阶段-计划', contractName: '年度计划阶段',
+      nodePath: '年度计划管理 > 年度计划申报', bizCode: 'PLAN_DECLARATION', sourceFunction: '年度计划申报',
+      attachmentName: `项目建议书_${sn}.pdf`, docName: '项目建议书', format: 'PDF', size: '3.6 MB',
+      uploader: u, uploadTime: '2025-11-08 10:20:00',
+    }),
+    stageAtt(`${p}-plan-2`, p, {
+      contractId: 'ph-plan', contractNo: '阶段-计划', contractName: '年度计划阶段',
+      nodePath: '年度计划管理 > 年度计划申报', bizCode: 'PLAN_DECLARATION', sourceFunction: '年度计划申报',
+      attachmentName: `可行性研究报告_${sn}.pdf`, docName: '可行性研究报告', format: 'PDF', size: '12.8 MB',
+      uploader: u, uploadTime: '2025-11-08 10:25:00',
+    }),
+    stageAtt(`${p}-plan-3`, p, {
+      contractId: 'ph-plan', contractNo: '阶段-计划', contractName: '年度计划阶段',
+      nodePath: '年度计划管理 > 年度计划申报', bizCode: 'PLAN_DECLARATION', sourceFunction: '年度计划申报',
+      attachmentName: `投资匡算表_${sn}.xlsx`, docName: '投资匡算表', format: 'XLSX', size: '0.9 MB',
+      uploader: u, uploadTime: '2025-11-08 10:30:00', archiveStatus: '未归档', required: false,
+    }),
+    // —— 立项申请 ——
+    stageAtt(`${p}-init-1`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 项目立项申请', bizCode: 'INITIATION_APPLY', sourceFunction: '立项申请',
+      attachmentName: `立项论证文件_${sn}.pdf`, docName: '论证文件', format: 'PDF', size: '5.2 MB',
+      uploader: u, uploadTime: '2025-12-02 14:10:00',
+    }),
+    stageAtt(`${p}-init-2`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 项目立项申请', bizCode: 'INITIATION_APPLY', sourceFunction: '立项申请',
+      attachmentName: `建设工期计划_${sn}.xlsx`, docName: '建设工期附件', format: 'XLSX', size: '0.6 MB',
+      uploader: u, uploadTime: '2025-12-02 14:15:00', required: false,
+    }),
+    stageAtt(`${p}-init-3`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 项目立项申请', bizCode: 'INITIATION_APPLY', sourceFunction: '立项申请',
+      attachmentName: `立项申报表_${sn}.docx`, docName: '立项申报表', format: 'DOCX', size: '1.1 MB',
+      uploader: u, uploadTime: '2025-12-02 14:20:00',
+    }),
+    // —— 立项审查 ——
+    stageAtt(`${p}-review-1`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 立项审查', sourceFunction: '立项审查',
+      attachmentName: `立项审查意见_${sn}.pdf`, docName: '立项审查意见', format: 'PDF', size: '0.8 MB',
+      uploader: '总师室赵明辉', uploadTime: '2025-12-18 16:40:00',
+    }),
+    stageAtt(`${p}-review-2`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 立项审查', sourceFunction: '立项审查',
+      attachmentName: `专业会审纪要_${sn}.docx`, docName: '专业会审纪要', format: 'DOCX', size: '0.5 MB',
+      uploader: '总师室赵明辉', uploadTime: '2025-12-18 16:45:00',
+    }),
+    stageAtt(`${p}-review-3`, p, {
+      contractId: 'ph-init', contractNo: '阶段-立项', contractName: '立项阶段',
+      nodePath: '项目立项管理 > 立项审查', sourceFunction: '立项审查',
+      attachmentName: `审查问题整改回复_${sn}.pdf`, docName: '整改回复', format: 'PDF', size: '1.4 MB',
+      uploader: u, uploadTime: '2025-12-20 09:30:00', archiveStatus: '未归档', required: false,
+    }),
+    // —— 费用增补 ——
+    stageAtt(`${p}-fee-1`, p, {
+      contractId: 'ph-est', contractNo: '阶段-概算', contractName: '费用增补阶段',
+      nodePath: '项目准备管理 > 项目概算管理', bizCode: 'AMOUNT_SUPPLEMENT_CREATE', sourceFunction: '费用增补',
+      attachmentName: `费用增补申请表_${sn}.pdf`, docName: '费用增补申请表', format: 'PDF', size: '1.3 MB',
+      uploader: u, uploadTime: '2026-02-12 11:00:00',
+    }),
+    stageAtt(`${p}-fee-2`, p, {
+      contractId: 'ph-est', contractNo: '阶段-概算', contractName: '费用增补阶段',
+      nodePath: '项目准备管理 > 项目概算管理', bizCode: 'AMOUNT_SUPPLEMENT_CREATE', sourceFunction: '费用增补',
+      attachmentName: `增补测算依据_${sn}.xlsx`, docName: '增补测算依据', format: 'XLSX', size: '1.0 MB',
+      uploader: u, uploadTime: '2026-02-12 11:05:00',
+    }),
+    stageAtt(`${p}-fee-3`, p, {
+      contractId: 'ph-est', contractNo: '阶段-概算', contractName: '费用增补阶段',
+      nodePath: '项目准备管理 > 项目概算管理', bizCode: 'AMOUNT_SUPPLEMENT_CREATE', sourceFunction: '费用增补',
+      attachmentName: `现场签证照片_${sn}.zip`, docName: '相关证明材料', format: 'ZIP', size: '18.4 MB',
+      uploader: u, uploadTime: '2026-02-12 11:10:00', archiveStatus: '未归档', required: false,
+    }),
+    // —— 合同开工 ——
+    stageAtt(`${p}-start-1`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', sourceFunction: '合同开工',
+      attachmentName: `开工报告_${sn}.pdf`, docName: '开工报告', format: 'PDF', size: '1.6 MB',
+      uploader: u, uploadTime: '2026-03-05 09:00:00',
+    }),
+    stageAtt(`${p}-start-2`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', sourceFunction: '合同开工',
+      attachmentName: `安全施工方案_${sn}.pdf`, docName: '安全施工方案', format: 'PDF', size: '4.2 MB',
+      uploader: u, uploadTime: '2026-03-05 09:08:00',
+    }),
+    stageAtt(`${p}-start-3`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', sourceFunction: '合同开工',
+      attachmentName: `施工组织设计_${sn}.pdf`, docName: '施工组织设计', format: 'PDF', size: '26.5 MB',
+      uploader: u, uploadTime: '2026-03-05 09:15:00',
+    }),
+    stageAtt(`${p}-start-4`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', sourceFunction: '合同开工',
+      attachmentName: `单位资质_${sn}.pdf`, docName: '单位资质', format: 'PDF', size: '3.8 MB',
+      uploader: u, uploadTime: '2026-03-05 09:20:00', archiveStatus: '未归档',
+    }),
+    // —— 合同完工 ——
+    stageAtt(`${p}-done-1`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 完工确认 > 完工确认', bizCode: 'EXEC_HANDOVER_CONFIRM', sourceFunction: '合同完工',
+      attachmentName: `完工确认单_${sn}.pdf`, docName: '完工确认单扫描件', format: 'PDF', size: '2.1 MB',
+      uploader: u, uploadTime: '2026-05-20 15:10:00',
+    }),
+    stageAtt(`${p}-done-2`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 完工确认 > 完工确认', bizCode: 'EXEC_HANDOVER_CONFIRM', sourceFunction: '合同完工',
+      attachmentName: `现场完工影像_${sn}.zip`, docName: '现场完工影像资料', format: 'ZIP', size: '42.0 MB',
+      uploader: u, uploadTime: '2026-05-20 15:20:00', required: false,
+    }),
+    // —— 合同验收 ——
+    stageAtt(`${p}-accept-1`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项验收', bizCode: 'EXEC_PUNCHLIST_ACCEPT', sourceFunction: '合同验收',
+      attachmentName: `尾项验收记录_${sn}.pdf`, docName: '尾项验收记录', format: 'PDF', size: '1.7 MB',
+      uploader: u, uploadTime: '2026-06-02 10:00:00',
+    }),
+    stageAtt(`${p}-accept-2`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项验收', bizCode: 'EXEC_PUNCHLIST_ACCEPT', sourceFunction: '合同验收',
+      attachmentName: `整改自检记录_${sn}.xlsx`, docName: '整改自检记录', format: 'XLSX', size: '0.7 MB',
+      uploader: u, uploadTime: '2026-06-02 10:08:00',
+    }),
+    stageAtt(`${p}-accept-3`, p, {
+      contractId: c.id, contractNo: c.no, contractName: c.name,
+      nodePath: '项目执行管理 > 项目交竣工申请 > 项目竣工申请', bizCode: 'PROJECT_COMPLETION_APPLY', sourceFunction: '合同验收',
+      attachmentName: `竣工验收报告_${sn}.pdf`, docName: '竣工验收报告', format: 'PDF', size: '3.4 MB',
+      uploader: u, uploadTime: '2026-06-08 14:30:00', archiveStatus: '未归档',
+    }),
+    // —— 会议纪要 ——
+    meetingAtt(`${p}-meet-1`, p, '会议纪要文本', `${sn}_开工协调会议纪要.docx`, 'DOCX', '0.4 MB', u, '2026-03-06 17:00:00', '已归档', true),
+    meetingAtt(`${p}-meet-2`, p, '会议签到表', `${sn}_开工协调会签到表.pdf`, 'PDF', '0.2 MB', u, '2026-03-06 16:50:00', '已归档', false),
+    meetingAtt(`${p}-meet-3`, p, '会议材料/PPT', `${sn}_施工方案汇报.pptx`, 'PPTX', '9.8 MB', u, '2026-03-06 16:30:00', '未归档', false),
+  ];
+}
+
+const PROJECT_SEED_META: Record<string, { shortName: string; uploader: string; contract: { id: string; no: string; name: string } }> = {
+  'ap-1': { shortName: '高炉营缮', uploader: '张明远', contract: { id: 'c-1', no: 'HT-2024-001', name: '高炉本体耐材砌筑施工合同' } },
+  'ap-2': { shortName: '转炉改造', uploader: '赵卫东', contract: { id: 'c-5', no: 'HT-2025-001', name: '转炉自动化控制系统合同' } },
+  'ap-3': { shortName: '轧线智能化', uploader: '陈磊', contract: { id: 'c-7', no: 'HT-2025-010', name: '轧线智能化改造施工合同' } },
+  'ap-4': { shortName: '原料场封闭', uploader: '刘海涛', contract: { id: 'c-ap4', no: 'HT-2025-020', name: '原料场封闭施工合同' } },
+  'ap-5': { shortName: '污水处理', uploader: '吴国栋', contract: { id: 'c-ap5', no: 'HT-2025-030', name: '污水处理工程建设合同' } },
+  'ap-6': { shortName: '余热发电', uploader: '郑国梁', contract: { id: 'c-ap6', no: 'HT-2025-040', name: '余热发电安装合同' } },
+  'ap-7': { shortName: '精炼炉新建', uploader: '王志强', contract: { id: 'c-ap7', no: 'HT-2026-001', name: '精炼炉土建及安装合同' } },
+  'ap-8': { shortName: '连铸机改造', uploader: '马建国', contract: { id: 'c-ap8', no: 'HT-2026-010', name: '连铸机更新改造合同' } },
+  'ap-9': { shortName: '安全监控', uploader: '黄明达', contract: { id: 'c-ap9', no: 'HT-2026-020', name: '安全监控系统集成合同' } },
+  'ap-10': { shortName: '道路管网', uploader: '钱志宏', contract: { id: 'c-ap10', no: 'HT-2026-030', name: '厂区道路管网施工合同' } },
+  'ap-11': { shortName: '信息平台', uploader: '赵永刚', contract: { id: 'c-ap11', no: 'HT-2026-040', name: '信息化平台开发合同' } },
+  'ap-12': { shortName: '炼铁除尘', uploader: '周建华', contract: { id: 'c-ap12', no: 'HT-2026-050', name: '除尘系统提标改造合同' } },
+};
+
+const legacySeedAttachments: Record<string, ArchiveAttachment[]> = {
   'ap-1': [
     { id: 'aa-1', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '责任保证书_高炉耐材砌筑_20260315.pdf', docName: '安全环保、治安防范责任保证书', format: 'PDF', size: '2.3 MB', version: 'V3', uploader: '张明远', uploadTime: '2026-03-15 14:22:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
     { id: 'aa-2', projectId: 'ap-1', contractId: 'c-1', contractNo: 'HT-2024-001', contractName: '高炉本体耐材砌筑施工合同', nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', bizCode: 'START_ORDER_APPROVE', attachmentName: '单位资质_高炉耐材_20260315.pdf', docName: '单位资质', format: 'PDF', size: '4.8 MB', version: 'V1', uploader: '张明远', uploadTime: '2026-03-15 14:25:00', archiveStatus: '已归档', required: true, sourceFunction: '开工令审批', origin: 'business' },
@@ -163,6 +375,19 @@ const seedAttachments: Record<string, ArchiveAttachment[]> = {
   ],
 };
 
+/** 合并：各项目关键阶段演示附件 + 历史合同附件（ap-1~3） */
+const seedAttachments: Record<string, ArchiveAttachment[]> = (() => {
+  const result: Record<string, ArchiveAttachment[]> = {};
+  for (const project of archiveProjects) {
+    const meta = PROJECT_SEED_META[project.id];
+    if (!meta) continue;
+    const lifecycle = buildLifecycleAttachments(project.id, meta.shortName, meta.uploader, meta.contract);
+    const legacy = legacySeedAttachments[project.id] || [];
+    result[project.id] = [...lifecycle, ...legacy];
+  }
+  return result;
+})();
+
 const seedVersionHistories: Record<string, VersionRecord[]> = {
   'aa-1': [
     { id: 'v-1', attachmentId: 'aa-1', versionNo: 'V3', fileName: '责任保证书_高炉耐材砌筑_20260315.pdf', fileSize: '2.3 MB', uploader: '张明远', uploadTime: '2026-03-15 14:22:00' },
@@ -202,7 +427,26 @@ export const missingDocs: Record<string, MissingDoc[]> = {
     { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '施工计划' },
     { nodePath: '项目合同管理 > 合同执行管理 > 开工 > 开工令审批', docName: '安全协议（合同HT-2025-004）' },
   ],
+  'ap-7': [
+    { nodePath: '年度计划管理 > 年度计划申报', docName: '环评批复扫描件' },
+    { nodePath: '项目立项管理 > 立项审查', docName: '安全预评价报告' },
+    { nodePath: '项目合同管理 > 合同执行管理 > 尾项清单 > 尾项验收', docName: '特种设备验收证' },
+  ],
 };
+
+// 按演示附件回填列表统计，避免详情有数、列表仍为旧汇总
+archiveProjects.forEach((project) => {
+  const list = seedAttachments[project.id] || [];
+  if (list.length === 0) return;
+  const archived = list.filter((a) => a.archiveStatus === '已归档').length;
+  const pending = list.length - archived;
+  const contracts = new Set(list.filter((a) => a.origin !== 'meeting' && a.contractId !== MEETING_CONTRACT_ID).map((a) => a.contractId));
+  project.attachmentTotal = list.length;
+  project.archivedCount = archived;
+  project.pendingCount = pending;
+  project.contractCount = Math.max(project.contractCount, contracts.size);
+  project.completeness = list.length > 0 ? Number(((archived / list.length) * 100).toFixed(1)) : 0;
+});
 
 interface ArchiveMgmtStore {
   attachments: Record<string, ArchiveAttachment[]>;
@@ -218,17 +462,47 @@ function cloneSeed(): ArchiveMgmtStore {
 
 let memoryStore: ArchiveMgmtStore | null = null;
 
+/** 对本地缓存中缺失/为空的项目，回填演示 seed，避免详情页空白 */
+function mergeSeedAttachments(store: ArchiveMgmtStore): boolean {
+  let changed = false;
+  for (const [projectId, seedList] of Object.entries(seedAttachments)) {
+    const cur = store.attachments[projectId];
+    if (!cur || cur.length === 0) {
+      store.attachments[projectId] = JSON.parse(JSON.stringify(seedList));
+      changed = true;
+    }
+  }
+  if (!store.versions) {
+    store.versions = JSON.parse(JSON.stringify(seedVersionHistories));
+    changed = true;
+  } else {
+    for (const [attId, vers] of Object.entries(seedVersionHistories)) {
+      if (!store.versions[attId] || store.versions[attId].length === 0) {
+        store.versions[attId] = JSON.parse(JSON.stringify(vers));
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 export function loadArchiveMgmtStore(): ArchiveMgmtStore {
   if (memoryStore) return memoryStore;
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem('pms_archive_mgmt_v1');
+      localStorage.removeItem('pms_archive_mgmt_v2');
+      localStorage.removeItem('pms_archive_mgmt_v3');
       const raw = localStorage.getItem(ARCHIVE_MGMT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as ArchiveMgmtStore;
         if (parsed?.attachments) {
-          memoryStore = parsed;
-          return memoryStore;
+          if (mergeSeedAttachments(parsed)) {
+            saveArchiveMgmtStore(parsed);
+          } else {
+            memoryStore = parsed;
+          }
+          return memoryStore!;
         }
       }
     } catch {

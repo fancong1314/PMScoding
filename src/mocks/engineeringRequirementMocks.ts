@@ -75,6 +75,10 @@ export interface EngineeringDemand {
   department: string;
   demandType: string;
   demandTypeLevel2?: string;
+  /** 紧急程度：常规 / 特急件 / 急件 */
+  urgencyLevel: string;
+  /** 是否框架合同（零星工程需求申报使用） */
+  isFrameworkContract?: boolean;
   purchaseCategory: string;
   demandDept: string;
   purchaseMethod: string;
@@ -151,6 +155,8 @@ export const demandTypes = ['建筑', '安装', '设备', '信息化', '技术�
 export const demandTypeLevel2Map: Record<string, string[]> = {
   工程建设: ['A建筑', 'B安装', 'E总承包(EPC)', 'F勘察', 'L设计', 'LEP', 'X技术集成', 'Y绿化'],
 };
+/** 需求紧急程度 */
+export const urgencyLevels = ['常规', '特急件', '急件'] as const;
 export const purchaseCategories = ['工程', '设备', '材料', '服务', '其他'];
 export const demandDepts = ['信息部', '工程管理部', '设备管理部', '安全环保部', '基建部', '技术中心', '能源环保部', '采购部'];
 export const purchaseMethods = ['公开招标', '邀请招标', '竞争性谈判', '竞争性磋商', '询价', '单一来源'];
@@ -379,6 +385,7 @@ export const engineeringDemands: EngineeringDemand[] = Array.from({ length: 15 }
     approvalNo: project.approvalNo,
     department: project.ownerUnit,
     demandType,
+    urgencyLevel: urgencyLevels[i % urgencyLevels.length],
     purchaseCategory: purchaseCategories[i % purchaseCategories.length],
     demandDept: demandDepts[i % demandDepts.length],
     purchaseMethod: purchaseMethods[i % purchaseMethods.length],
@@ -421,6 +428,97 @@ export function getDemandById(demandId: string): EngineeringDemand | undefined {
 
 export function getRequirementProjectById(projectId: string): ProjectForRequirement | undefined {
   return requirementProjects.find((p) => p.id === projectId);
+}
+
+/** 零星工程需求计划演示名称（不挂立项/项目） */
+const sporadicDemandNames = [
+  '炼铁厂出铁场地坪修补零星施工',
+  '炼钢厂平台护栏更换零星施工',
+  '热轧液压站管道防腐补涂',
+  '动力厂配电室接地照明整改',
+  '原料通廊托辊支架检修',
+  '冷轧酸洗区域地沟盖板更换',
+  '焦化区管道防腐刷漆零星施工',
+  '烧结风机基础局部加固',
+];
+
+/**
+ * 零星工程需求计划清单演示数据：
+ * 字段与技术协议申报「需求计划清单」一致，不关联立项号/项目名称等项目信息。
+ * 覆盖：新建/审批中/已通过/已驳回/已撤回/已撤销
+ */
+export const sporadicEngineeringDemands: EngineeringDemand[] = sporadicDemandNames.map((name, i) => {
+  const status = (['新建', '审批中', '已通过', '已驳回', '已撤回', '已撤销', '已通过', '审批中'] as const)[i];
+  const feeLines = generateDemandFeeLines(20 + i).map((l, fi) => ({
+    ...l,
+    // 零星金额控制在较小范围，便于演示
+    actualAmount: Math.round(l.actualAmount * 0.08),
+    occupiedAmount: Math.round(l.occupiedAmount * 0.08),
+    availableAmount: Math.round(l.availableAmount * 0.08),
+    budgetAmount: fi === 3 ? 0 : Math.round(l.budgetAmount * 0.08),
+  }));
+  const demandAmount = calcDemandAmountTotal(feeLines);
+  const recommend = i % 4 !== 3;
+  const supplier = recommendSuppliers[i % recommendSuppliers.length];
+  const applicant = handlers[i % handlers.length];
+  const applyTime = `2026-${String(1 + (i % 5)).padStart(2, '0')}-${String(8 + (i % 18)).padStart(2, '0')} 09:30:00`;
+  const situationDesc = `因现场零星检修需要，${['地坪破损', '护栏锈蚀', '防腐脱落', '电气整改', '设备检修'][i % 5]}，拟组织${name}，工期约${5 + (i % 10)}天。`;
+  let approvalFlow: ApprovalFlowConfig | undefined;
+  let approvalRecords: ApprovalRecord[] | undefined;
+  if (status !== '新建' && status !== '已撤回') {
+    approvalFlow = generateApprovalFlow();
+    if (status === '已通过') approvalRecords = generateApprovalRecords();
+    else if (status === '已驳回') approvalRecords = generateApprovalRecordsRejected();
+    else if (status === '审批中' || status === '已撤销') approvalRecords = generateApprovalRecordsPending();
+  }
+  return {
+    id: `sp-demand-${String(i + 1).padStart(3, '0')}`,
+    projectId: '',
+    demandNo: `LXQ-2026-${String(i + 1).padStart(3, '0')}`,
+    demandName: name,
+    approvalNo: '',
+    department: '',
+    demandType: demandTypes[i % demandTypes.length],
+    urgencyLevel: urgencyLevels[i % urgencyLevels.length],
+    isFrameworkContract: i % 3 === 0,
+    purchaseCategory: purchaseCategories[i % purchaseCategories.length],
+    demandDept: demandDepts[i % demandDepts.length],
+    purchaseMethod: purchaseMethods[i % purchaseMethods.length],
+    quotationMethod: quotationMethods[i % quotationMethods.length],
+    planBidDate: `2026-${String(3 + (i % 8)).padStart(2, '0')}-${String(5 + (i % 20)).padStart(2, '0')}`,
+    recommendSupplier: recommend,
+    supplierName: recommend ? supplier.name : '',
+    supplierSapNo: recommend ? supplier.sapNo : '',
+    situationDesc,
+    remark: i % 2 === 0 ? '请结合现场窗口期安排施工' : '',
+    applicant,
+    applyTime,
+    feeLines,
+    hasMaterial: false,
+    demandAmount,
+    planAmount: demandAmount,
+    materialAmount: 0,
+    demandReason: situationDesc,
+    handler: applicant,
+    isMainContract: false,
+    status,
+    createTime: applyTime,
+    creator: applicant,
+    details: [],
+    occupationDetails: [],
+    approvalFlow,
+    approvalRecords,
+    internalAttachments: ['零星需求技术附件.pdf', '现场勘查说明.pdf'],
+    externalAttachments: [],
+  };
+});
+
+export function getSporadicEngineeringDemands(): EngineeringDemand[] {
+  return sporadicEngineeringDemands;
+}
+
+export function getSporadicDemandById(demandId: string): EngineeringDemand | undefined {
+  return sporadicEngineeringDemands.find((d) => d.id === demandId);
 }
 
 export function formatCurrency(amount: number): string {

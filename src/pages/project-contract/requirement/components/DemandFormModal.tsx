@@ -12,6 +12,7 @@ import {
   purchaseMethods,
   quotationMethods,
   recommendSuppliers,
+  urgencyLevels,
   type DemandFeeLine,
   type EngineeringDemand,
   type ProjectForRequirement,
@@ -25,7 +26,10 @@ import ApprovalFlowModal from './ApprovalFlowModal';
 
 interface Props {
   mode: 'add' | 'edit';
-  project: ProjectForRequirement;
+  /** 项目合同技术协议场景必传；零星工程需求计划可不传 */
+  project?: ProjectForRequirement | null;
+  /** project：挂立项项目；sporadic：零星工程需求计划（无立项/项目字段） */
+  variant?: 'project' | 'sporadic';
   demand?: EngineeringDemand | null;
   onClose: () => void;
   onSaved: (msg: string) => void;
@@ -38,17 +42,32 @@ function todayStr() {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-export default function DemandFormModal({ mode, project, demand, onClose, onSaved }: Props) {
+export default function DemandFormModal({
+  mode,
+  project = null,
+  variant = 'project',
+  demand,
+  onClose,
+  onSaved,
+}: Props) {
   const isEdit = mode === 'edit';
+  const isSporadic = variant === 'sporadic';
+  const projectName = project?.name || '';
   const attachConfigs = useMemo(() => getEngineeringRequirementAttachmentConfigs(), []);
   const attachRef = useRef<HTMLDivElement | null>(null);
 
   const [demandNameKeyword, setDemandNameKeyword] = useState(() =>
-    demand ? extractDemandNameKeyword(demand.demandName, project.name) : ''
+    demand
+      ? isSporadic
+        ? demand.demandName
+        : extractDemandNameKeyword(demand.demandName, projectName)
+      : ''
   );
   const [demandDept, setDemandDept] = useState(demand?.demandDept || demandDepts[0]);
   const [purchaseCategory, setPurchaseCategory] = useState(demand?.purchaseCategory || purchaseCategories[0]);
   const [demandType, setDemandType] = useState(demand?.demandType || demandTypes[0]);
+  const [urgencyLevel, setUrgencyLevel] = useState(demand?.urgencyLevel || urgencyLevels[0]);
+  const [isFrameworkContract, setIsFrameworkContract] = useState(demand?.isFrameworkContract ?? false);
   const [planBidDate, setPlanBidDate] = useState(demand?.planBidDate || '');
   const [purchaseMethod, setPurchaseMethod] = useState(demand?.purchaseMethod || '');
   const [quotationMethod, setQuotationMethod] = useState(demand?.quotationMethod || '');
@@ -104,10 +123,16 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
 
   const validate = (forSubmit: boolean) => {
     const e: Record<string, string> = {};
-    if (!demandNameKeyword.trim()) e.demandName = '请填写需求关键词';
-    else if (demandNameKeyword.trim().length > 20) e.demandName = '需求关键词不能超过20字';
+    if (!demandNameKeyword.trim()) {
+      e.demandName = isSporadic ? '请填写需求名称' : '请填写需求关键词';
+    } else if (!isSporadic && demandNameKeyword.trim().length > 20) {
+      e.demandName = '需求关键词不能超过20字';
+    } else if (isSporadic && demandNameKeyword.trim().length > 40) {
+      e.demandName = '需求名称不能超过40字';
+    }
     if (!purchaseCategory) e.purchaseCategory = '请选择采购目录';
     if (!demandType) e.demandType = '请选择需求类型';
+    if (!urgencyLevel) e.urgencyLevel = '请选择紧急程度';
     if (recommendSupplier && !supplierKey) e.supplier = '请选择推荐供应商';
     if (!situationDesc.trim()) e.situationDesc = '请填写情况说明';
     else if (situationDesc.trim().length > 200) e.situationDesc = '情况说明不能超过200字';
@@ -138,14 +163,19 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
 
   const buildDraftDemand = (): EngineeringDemand => {
     const [name, sap] = supplierKey.split('|');
+    const fullName = isSporadic
+      ? demandNameKeyword.trim()
+      : buildDemandFullName(projectName, demandNameKeyword.trim());
     return {
-      id: demand?.id || `demand-draft-${Date.now()}`,
-      projectId: project.id,
-      demandNo: demandNo || `REQ-DRAFT-${Date.now()}`,
-      demandName: buildDemandFullName(project.name, demandNameKeyword.trim()),
-      approvalNo: project.approvalNo,
-      department: project.ownerUnit,
+      id: demand?.id || `${isSporadic ? 'sp-demand' : 'demand'}-draft-${Date.now()}`,
+      projectId: project?.id || '',
+      demandNo: demandNo || `${isSporadic ? 'LXQ' : 'REQ'}-DRAFT-${Date.now()}`,
+      demandName: fullName,
+      approvalNo: project?.approvalNo || '',
+      department: project?.ownerUnit || '',
       demandType,
+      urgencyLevel,
+      isFrameworkContract: isSporadic ? isFrameworkContract : demand?.isFrameworkContract,
       purchaseCategory,
       demandDept,
       purchaseMethod,
@@ -195,17 +225,23 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
     setShowApproval(true);
   };
 
-  const metaItems = [
-    { label: '项目名称', value: `${project.name}（${project.approvalNo}）` },
-    { label: '项目负责人', value: project.projectManager },
-    { label: '项目大类', value: project.majorType },
-    { label: '项目类型', value: project.projectType },
-    { label: '立项号', value: project.approvalNo },
-    { label: '实施主管部门', value: project.implementUnit || '—' },
-    { label: '申请人', value: applicant },
-    { label: '申请时间', value: applyTime || '—' },
-    { label: '需求编号', value: demandNo || '—' },
-  ];
+  const metaItems = isSporadic
+    ? [
+        { label: '申请人', value: applicant },
+        { label: '申请时间', value: applyTime || '—' },
+        { label: '需求编号', value: demandNo || '—' },
+      ]
+    : [
+        { label: '项目名称', value: `${projectName}（${project?.approvalNo || '—'}）` },
+        { label: '项目负责人', value: project?.projectManager || '—' },
+        { label: '项目大类', value: project?.majorType || '—' },
+        { label: '项目类型', value: project?.projectType || '—' },
+        { label: '立项号', value: project?.approvalNo || '—' },
+        { label: '实施主管部门', value: project?.implementUnit || '—' },
+        { label: '申请人', value: applicant },
+        { label: '申请时间', value: applyTime || '—' },
+        { label: '需求编号', value: demandNo || '—' },
+      ];
 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
@@ -241,36 +277,58 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
           <FormSection title="需求信息" icon="ri-file-list-3-line">
             <div className={formRow2Cls}>
               <FormField label="需求名称" required error={errors.demandName} fullWidth>
-                <div
-                  className={`flex gap-0 rounded-md overflow-hidden border focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500 ${
-                    errors.demandName ? 'border-red-400' : 'border-steel-200'
-                  }`}
-                >
-                  <span
-                    className="px-3 py-2 text-sm bg-slate-100 text-steel-500 whitespace-nowrap max-w-[45%] truncate border-r border-steel-200"
-                    title={project.name}
-                  >
-                    {project.name || '（项目名称自动带入）'}
-                  </span>
-                  <input
-                    value={demandNameKeyword}
-                    maxLength={20}
-                    onChange={(e) => {
-                      setDemandNameKeyword(e.target.value);
-                      setErrors((prev) => {
-                        const next = { ...prev };
-                        delete next.demandName;
-                        return next;
-                      });
-                    }}
-                    placeholder="请输入，20字以内"
-                    className="flex-1 px-3 py-2 text-sm border-0 focus:outline-none bg-white"
-                  />
-                </div>
-                <p className="text-xs text-steel-400 mt-1">
-                  完整名称：{buildDemandFullName(project.name, demandNameKeyword) || '—'}
-                  （关键词 {demandNameKeyword.length}/20）
-                </p>
+                {isSporadic ? (
+                  <>
+                    <input
+                      value={demandNameKeyword}
+                      maxLength={40}
+                      onChange={(e) => {
+                        setDemandNameKeyword(e.target.value);
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.demandName;
+                          return next;
+                        });
+                      }}
+                      placeholder="请输入需求名称"
+                      className={formInputCls(errors.demandName)}
+                    />
+                    <p className="text-xs text-steel-400 mt-1">{demandNameKeyword.length}/40</p>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className={`flex gap-0 rounded-md overflow-hidden border focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500 ${
+                        errors.demandName ? 'border-red-400' : 'border-steel-200'
+                      }`}
+                    >
+                      <span
+                        className="px-3 py-2 text-sm bg-slate-100 text-steel-500 whitespace-nowrap max-w-[45%] truncate border-r border-steel-200"
+                        title={projectName}
+                      >
+                        {projectName || '（项目名称自动带入）'}
+                      </span>
+                      <input
+                        value={demandNameKeyword}
+                        maxLength={20}
+                        onChange={(e) => {
+                          setDemandNameKeyword(e.target.value);
+                          setErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.demandName;
+                            return next;
+                          });
+                        }}
+                        placeholder="请输入，20字以内"
+                        className="flex-1 px-3 py-2 text-sm border-0 focus:outline-none bg-white"
+                      />
+                    </div>
+                    <p className="text-xs text-steel-400 mt-1">
+                      完整名称：{buildDemandFullName(projectName, demandNameKeyword) || '—'}
+                      （关键词 {demandNameKeyword.length}/20）
+                    </p>
+                  </>
+                )}
               </FormField>
               <FormField label="需求部门">
                 <select
@@ -305,6 +363,36 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
                   ))}
                 </select>
               </FormField>
+              <FormField label="紧急程度" required error={errors.urgencyLevel}>
+                <select
+                  value={urgencyLevel}
+                  onChange={(e) => {
+                    setUrgencyLevel(e.target.value);
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.urgencyLevel;
+                      return next;
+                    });
+                  }}
+                  className={formInputCls(errors.urgencyLevel) + ' cursor-pointer'}
+                >
+                  {urgencyLevels.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </FormField>
+              {isSporadic && (
+                <FormField label="是否框架合同" required>
+                  <select
+                    value={isFrameworkContract ? '是' : '否'}
+                    onChange={(e) => setIsFrameworkContract(e.target.value === '是')}
+                    className={formInputCls() + ' cursor-pointer'}
+                  >
+                    <option value="是">是</option>
+                    <option value="否">否</option>
+                  </select>
+                </FormField>
+              )}
               <FormField label="计划招标时间">
                 <input
                   type="date"
@@ -463,7 +551,7 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
 
           <div ref={attachRef}>
             <AttachmentUploadSection
-              majorType={project.majorType}
+              majorType={project?.majorType || '营缮'}
               uploads={uploads}
               onChange={(next) => {
                 setUploads(next);
@@ -478,7 +566,11 @@ export default function DemandFormModal({ mode, project, demand, onClose, onSave
               errors={errors}
               sectionRef={() => undefined}
               configs={attachConfigs}
-              sourceLabel="依据项目档案配置 · 项目合同管理 · 工程需求管理"
+              sourceLabel={
+                isSporadic
+                  ? '零星工程需求申报所需附件'
+                  : '依据项目档案配置 · 项目合同管理 · 工程需求管理'
+              }
             />
           </div>
         </div>

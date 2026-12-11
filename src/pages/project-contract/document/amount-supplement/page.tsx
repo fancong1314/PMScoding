@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDocumentBasePath } from '../useDocumentBasePath';
 import Layout from '@/components/feature/Layout';
 import {
   AMOUNT_SUPPLEMENT_STATUSES,
@@ -26,6 +27,7 @@ import AmountSupplementFormModal from './components/AmountSupplementFormModal';
 
 export default function ContractAmountSupplementListPage() {
   const navigate = useNavigate();
+  const basePath = useDocumentBasePath();
   const [searchParams] = useSearchParams();
   const contractId = searchParams.get('contractId') || '';
   const contract = useMemo(() => getContractContext(contractId), [contractId]);
@@ -105,7 +107,7 @@ export default function ContractAmountSupplementListPage() {
           <p className="text-sm text-steel-500 mb-4">未找到对应合同</p>
           <button
             type="button"
-            onClick={() => navigate('/project-contract/document')}
+            onClick={() => navigate(basePath)}
             className="px-4 py-2 text-sm border border-steel-200 rounded-md cursor-pointer hover:bg-slate-50"
           >
             返回合同资料
@@ -126,7 +128,7 @@ export default function ContractAmountSupplementListPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('/project-contract/document')}
+              onClick={() => navigate(basePath)}
               className="w-8 h-8 flex items-center justify-center rounded-md border border-steel-200 text-steel-500 hover:bg-slate-50 cursor-pointer"
               title="返回"
             >

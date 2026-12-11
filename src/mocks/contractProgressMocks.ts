@@ -20,6 +20,19 @@
   reportRecords: ReportRecord[];
 }
 
+/** 进度汇报状态（甘特实际条分段着色） */
+export type ProgressStatus = 'ahead' | 'normal' | 'delay3' | 'delayOver3';
+
+export const progressStatusMap: Record<
+  ProgressStatus,
+  { label: string; barClass: string; legendClass: string }
+> = {
+  ahead: { label: '超前施工', barClass: 'bg-blue-500', legendClass: 'bg-blue-500' },
+  normal: { label: '正常', barClass: 'bg-emerald-500', legendClass: 'bg-emerald-500' },
+  delay3: { label: '延期3天', barClass: 'bg-amber-500', legendClass: 'bg-amber-500' },
+  delayOver3: { label: '延期3天以上', barClass: 'bg-red-500', legendClass: 'bg-red-500' },
+};
+
 export interface WBSTask {
   id: string;
   name: string;
@@ -31,6 +44,8 @@ export interface WBSTask {
   planEndDate: string;
   actualStartDate?: string;
   actualEndDate?: string;
+  /** 计划投入人数（叶子任务甘特计划条展示） */
+  planManpower: number;
   level: 1 | 2 | 3;
   parentId: string | null;
   children?: WBSTask[];
@@ -53,10 +68,14 @@ export interface WBSApprovalRecord {
 
 export interface ReportRecord {
   id: string;
+  taskId: string;
   taskName: string;
+  /** 检查人 / 汇报人 */
   reporter: string;
+  /** 检查时间 / 汇报时间 */
   reportTime: string;
   beforeProgress: number;
+  /** 进度比例 */
   afterProgress: number;
   planStartDate: string;
   planEndDate: string;
@@ -65,6 +84,10 @@ export interface ReportRecord {
   delayReason: string;
   solution: string;
   progressDesc: string;
+  actualStart: string;
+  actualEnd: string | null;
+  actualManpower: number;
+  progressStatus: ProgressStatus;
   attachments: string[];
 }
 
@@ -179,11 +202,17 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
   ];
 
   let seq = 1;
+  let seed = contractId.split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+  const nextRand = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed % 100;
+  };
+
   taskGroups.forEach((group) => {
     const l1Id = `${contractId}-task-${seq}`;
     const l1Weight = group.l2s.reduce((s, l2) => s + l2.weight, 0);
-    const l1PlanProgress = Math.floor(Math.random() * 100);
-    const l1ActualProgress = Math.max(0, l1PlanProgress - Math.floor(Math.random() * 20));
+    const l1PlanProgress = nextRand();
+    const l1ActualProgress = Math.max(0, l1PlanProgress - (nextRand() % 20));
     tasks.push({
       id: l1Id,
       name: group.l1,
@@ -194,6 +223,7 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
       planStartDate: baseDate,
       planEndDate: '2026-12-31',
       actualStartDate: baseDate,
+      planManpower: 0,
       level: 1,
       parentId: null,
       isDelayed: l1ActualProgress < l1PlanProgress,
@@ -203,10 +233,11 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
 
     group.l2s.forEach((l2, idx) => {
       const l2Id = `${contractId}-task-${seq}`;
-      const l2PlanProgress = Math.floor(Math.random() * 100);
-      const l2ActualProgress = l2.leaf ? Math.max(0, l2PlanProgress - Math.floor(Math.random() * 15)) : l2PlanProgress;
-      const monthStart = 1 + Math.floor(Math.random() * 6);
-      const monthEnd = monthStart + 1 + Math.floor(Math.random() * 4);
+      const l2PlanProgress = nextRand();
+      const l2ActualProgress = l2.leaf ? Math.max(0, l2PlanProgress - (nextRand() % 15)) : l2PlanProgress;
+      const monthStart = 1 + (nextRand() % 6);
+      const monthEnd = Math.min(12, monthStart + 1 + (nextRand() % 4));
+      const l2Manpower = l2.leaf ? 6 + ((seq + idx) % 10) : 0;
       const l2Task: WBSTask = {
         id: l2Id,
         name: l2.name,
@@ -217,6 +248,7 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
         planStartDate: `2026-${String(monthStart).padStart(2, '0')}-01`,
         planEndDate: `2026-${String(monthEnd).padStart(2, '0')}-28`,
         actualStartDate: `2026-${String(monthStart).padStart(2, '0')}-05`,
+        planManpower: l2Manpower,
         level: l2.leaf ? 3 : 2,
         parentId: l1Id,
         isDelayed: l2.leaf && l2ActualProgress < l2PlanProgress,
@@ -232,10 +264,10 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
         ];
         l3Items.forEach((l3, l3Idx) => {
           const l3Id = `${contractId}-task-${seq}`;
-          const l3PlanProgress = Math.floor(Math.random() * 100);
-          const l3ActualProgress = Math.max(0, l3PlanProgress - Math.floor(Math.random() * 15));
-          const l3MonthStart = monthStart + l3Idx;
-          const l3MonthEnd = l3MonthStart + 1 + Math.floor(Math.random() * 2);
+          const l3PlanProgress = nextRand();
+          const l3ActualProgress = Math.max(0, l3PlanProgress - (nextRand() % 15));
+          const l3MonthStart = Math.min(11, monthStart + l3Idx);
+          const l3MonthEnd = Math.min(12, l3MonthStart + 1 + (nextRand() % 2));
           tasks.push({
             id: l3Id,
             name: l3.name,
@@ -246,6 +278,7 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
             planStartDate: `2026-${String(l3MonthStart).padStart(2, '0')}-01`,
             planEndDate: `2026-${String(l3MonthEnd).padStart(2, '0')}-28`,
             actualStartDate: `2026-${String(l3MonthStart).padStart(2, '0')}-10`,
+            planManpower: 6 + ((seq + l3Idx) % 10),
             level: 3,
             parentId: l2Id,
             isDelayed: l3ActualProgress < l3PlanProgress,
@@ -322,31 +355,72 @@ function generateWBSData(contractId: string): { tasks: WBSTask[]; records: WBSAp
     },
   ];
 
-  const reportRecords: ReportRecord[] = tasks
+  const reporters = ['王主管', '李项目', '陈专工', '赵检查', '刘督导'];
+  const statuses: ProgressStatus[] = ['ahead', 'normal', 'delay3', 'delayOver3'];
+  const reportRecords: ReportRecord[] = [];
+  let reportIdx = 0;
+
+  const addDays = (ymd: string, days: number) => {
+    const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  };
+
+  tasks
     .filter((t) => t.taskType === 'leaf')
-    .slice(0, 6)
-    .map((task, idx) => {
-      const beforeProgress = Math.max(0, task.actualProgress - Math.floor(Math.random() * 20) - 10);
-      const afterProgress = task.actualProgress;
-      const today = new Date();
-      const todayStr = `2026-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const delayed = afterProgress < task.planProgress;
-      return {
-        id: `${contractId}-report-${idx}`,
-        taskName: task.name,
-        reporter: '张施工',
-        reportTime: `2026-${String(2 + idx).padStart(2, '0')}-15 10:00:00`,
-        beforeProgress,
-        afterProgress,
-        planStartDate: task.planStartDate,
-        planEndDate: task.planEndDate,
-        currentPlanProgress: task.planProgress,
-        isDelayed: delayed,
-        delayReason: delayed ? '材料供应不及时' : '',
-        solution: delayed ? '已与供应商沟通，加快供货进度' : '',
-        progressDesc: `已完成${afterProgress}%工程量，${delayed ? '进度略有滞后' : '进度正常'}`,
-        attachments: ['施工进度照片.pdf', '材料验收单.pdf'],
-      };
+    .forEach((task, tIdx) => {
+      const reportCount = 2 + (tIdx % 3);
+      let preProgress = 0;
+      const firstActualStart = addDays(task.planStartDate, (tIdx % 3) - 1);
+
+      for (let r = 0; r < reportCount; r++) {
+        const afterProgress = Math.min(100, preProgress + 18 + ((r * 8) % 15));
+        const progressStatus = statuses[(r + tIdx) % statuses.length];
+        const isDelayed = progressStatus === 'delay3' || progressStatus === 'delayOver3';
+        const reportDate = addDays(firstActualStart, 2 + r * 4);
+        const actualManpower = Math.max(2, (task.planManpower || 8) - 4 + r * 2);
+
+        reportRecords.push({
+          id: `${contractId}-report-${reportIdx}`,
+          taskId: task.id,
+          taskName: task.name,
+          reporter: reporters[r % reporters.length],
+          reportTime: `${reportDate} 14:30:00`,
+          beforeProgress: preProgress,
+          afterProgress,
+          planStartDate: task.planStartDate,
+          planEndDate: task.planEndDate,
+          currentPlanProgress: task.planProgress,
+          isDelayed,
+          delayReason: isDelayed ? '现场条件变化导致进度滞后，已组织整改。' : '',
+          solution: isDelayed ? '增加作业面与人员投入，限期追赶节点。' : '',
+          progressDesc:
+            progressStatus === 'ahead'
+              ? `${task.name}抽查：进度超前，现场组织有序。`
+              : progressStatus === 'normal'
+                ? `${task.name}抽查：正常施工中，进度比例 ${afterProgress}%。`
+                : progressStatus === 'delay3'
+                  ? `${task.name}抽查：延期约3天，正在整改。`
+                  : `${task.name}抽查：延期超过3天，需加大赶工力度。`,
+          actualStart: firstActualStart,
+          actualEnd: afterProgress >= 100 ? addDays(reportDate, 2) : null,
+          actualManpower,
+          progressStatus,
+          attachments:
+            r % 2 === 0 ? [`${task.name}抽查照片.jpg`, `${task.name}检查记录.pdf`] : [],
+        });
+
+        preProgress = afterProgress;
+        reportIdx += 1;
+      }
+
+      // 回写叶子任务实际进度为最后一次汇报
+      task.actualProgress = preProgress;
+      task.actualStartDate = firstActualStart;
+      if (preProgress >= 100) {
+        task.actualEndDate = addDays(firstActualStart, 20);
+      }
+      task.isDelayed = preProgress < task.planProgress;
     });
 
   return { tasks, records, reportRecords };
@@ -548,4 +622,178 @@ export function getMonthlyReportById(contractId: string, reportId: string): Mont
 
 export function formatCurrency(amount: number): string {
   return amount.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+export function calcPlanDurationDays(planStart: string, planEnd: string): number {
+  const [ys, ms, ds] = planStart.slice(0, 10).split('-').map(Number);
+  const [ye, me, de] = planEnd.slice(0, 10).split('-').map(Number);
+  const a = new Date(ys, ms - 1, ds).getTime();
+  const b = new Date(ye, me - 1, de).getTime();
+  return Math.max(1, Math.round((b - a) / 86400000) + 1);
+}
+
+export function buildWBSTree(tasks: WBSTask[]): WBSTask[] {
+  const map: Record<string, WBSTask> = {};
+  const roots: WBSTask[] = [];
+  tasks.forEach((t) => {
+    map[t.id] = { ...t, children: [] };
+  });
+  tasks.forEach((t) => {
+    if (t.parentId && map[t.parentId]) {
+      map[t.parentId].children = map[t.parentId].children ?? [];
+      map[t.parentId].children!.push(map[t.id]);
+    } else {
+      roots.push(map[t.id]);
+    }
+  });
+  return roots;
+}
+
+export function getWBSTree(contractId: string): WBSTask[] {
+  const contract = getContractById(contractId);
+  if (!contract) return [];
+  return buildWBSTree(contract.wbsTasks);
+}
+
+export function getContractIdByTaskId(taskId: string): string {
+  const contract = contracts.find((c) => c.wbsTasks.some((t) => t.id === taskId));
+  if (contract) return contract.id;
+  const m = taskId.match(/^(ct_\d+)-task-/);
+  return m?.[1] ?? '';
+}
+
+export function getReportRecordsByTask(taskId: string): ReportRecord[] {
+  const contract = contracts.find((c) => c.wbsTasks.some((t) => t.id === taskId));
+  if (!contract) return [];
+  return contract.reportRecords
+    .filter((r) => r.taskId === taskId)
+    .sort((a, b) => a.reportTime.localeCompare(b.reportTime));
+}
+
+export function getReportRecords(contractId: string): ReportRecord[] {
+  return getContractById(contractId)?.reportRecords ?? [];
+}
+
+export interface AddProgressReportInput {
+  taskId: string;
+  contractId: string;
+  reporter: string;
+  reportTime: string;
+  actualStart: string;
+  actualEnd: string | null;
+  progressStatus: ProgressStatus;
+  actualManpower: number;
+  afterProgress: number;
+  progressDesc: string;
+  attachments: string[];
+}
+
+/** 演示当前登录用户（合同进度：实施主管部门可修改检查人汇报） */
+export const CURRENT_PROGRESS_USER = {
+  name: '王主管',
+  role: '实施主管部门' as const,
+};
+
+/** 仅实施主管部门可修改检查人的进度汇报记录 */
+export function canModifyProgressReport(role = CURRENT_PROGRESS_USER.role): boolean {
+  return role === '实施主管部门';
+}
+
+function syncTaskFromLatestReport(contract: Contract, taskId: string) {
+  const task = contract.wbsTasks.find((t) => t.id === taskId);
+  if (!task) return;
+  const latest = [...contract.reportRecords]
+    .filter((r) => r.taskId === taskId)
+    .sort((a, b) => a.reportTime.localeCompare(b.reportTime))
+    .at(-1);
+  if (!latest) return;
+  task.actualProgress = latest.afterProgress;
+  task.actualStartDate = latest.actualStart;
+  task.actualEndDate = latest.actualEnd || undefined;
+  task.isDelayed =
+    latest.isDelayed || latest.afterProgress < task.planProgress;
+}
+
+/** 提交进度汇报（演示：写入内存 mock） */
+export function addProgressReport(input: AddProgressReportInput): ReportRecord | null {
+  const contract = getContractById(input.contractId);
+  if (!contract) return null;
+  const task = contract.wbsTasks.find((t) => t.id === input.taskId);
+  if (!task || task.taskType !== 'leaf') return null;
+
+  const beforeProgress = task.actualProgress;
+  const isDelayed =
+    input.progressStatus === 'delay3' || input.progressStatus === 'delayOver3';
+
+  const record: ReportRecord = {
+    id: `${input.contractId}-report-${Date.now()}`,
+    taskId: input.taskId,
+    taskName: task.name,
+    reporter: input.reporter,
+    reportTime: input.reportTime.includes(' ')
+      ? input.reportTime
+      : `${input.reportTime} 14:30:00`,
+    beforeProgress,
+    afterProgress: input.afterProgress,
+    planStartDate: task.planStartDate,
+    planEndDate: task.planEndDate,
+    currentPlanProgress: task.planProgress,
+    isDelayed,
+    delayReason: isDelayed ? '现场检查判定进度滞后' : '',
+    solution: isDelayed ? '按检查意见组织赶工' : '',
+    progressDesc: input.progressDesc,
+    actualStart: input.actualStart,
+    actualEnd: input.actualEnd,
+    actualManpower: input.actualManpower,
+    progressStatus: input.progressStatus,
+    attachments: input.attachments,
+  };
+
+  contract.reportRecords.push(record);
+  syncTaskFromLatestReport(contract, task.id);
+
+  return record;
+}
+
+export interface UpdateProgressReportInput extends AddProgressReportInput {
+  recordId: string;
+}
+
+/** 实施主管部门修改检查人汇报记录（演示） */
+export function updateProgressReport(
+  input: UpdateProgressReportInput,
+): ReportRecord | null {
+  if (!canModifyProgressReport()) return null;
+  const contract = getContractById(input.contractId);
+  if (!contract) return null;
+  const idx = contract.reportRecords.findIndex((r) => r.id === input.recordId);
+  if (idx < 0) return null;
+  const prev = contract.reportRecords[idx];
+  const task = contract.wbsTasks.find((t) => t.id === prev.taskId);
+  if (!task) return null;
+
+  const isDelayed =
+    input.progressStatus === 'delay3' || input.progressStatus === 'delayOver3';
+
+  const next: ReportRecord = {
+    ...prev,
+    reporter: input.reporter,
+    reportTime: input.reportTime.includes(' ')
+      ? input.reportTime
+      : `${input.reportTime} 14:30:00`,
+    afterProgress: input.afterProgress,
+    isDelayed,
+    delayReason: isDelayed ? '现场检查判定进度滞后' : '',
+    solution: isDelayed ? '按检查意见组织赶工' : '',
+    progressDesc: input.progressDesc,
+    actualStart: input.actualStart,
+    actualEnd: input.actualEnd,
+    actualManpower: input.actualManpower,
+    progressStatus: input.progressStatus,
+    attachments: input.attachments,
+  };
+
+  contract.reportRecords[idx] = next;
+  syncTaskFromLatestReport(contract, task.id);
+  return next;
 }

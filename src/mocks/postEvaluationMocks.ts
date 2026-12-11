@@ -12,6 +12,31 @@
   ownerUnit: string;
   supervisorUnit: string;
   projectManager: string;
+  /** 是否提前后评价 */
+  isEarlyEval: boolean;
+  /** 自评分数（无则空） */
+  selfScore: number | null;
+  /** 综评分数（无则空） */
+  compScore: number | null;
+}
+
+export interface PostEvalListExtras {
+  isEarlyEval: string;
+  hasSelfEval: string;
+  /** 专评情况：已完成数\需评总数，如 8\10 */
+  profProgress: string;
+  hasCompEval: string;
+  selfScore: number | null;
+  compScore: number | null;
+}
+
+/** 总分等级：95–100 优秀；80–94 良好；60–79 合格；≤59 不合格 */
+export function getEvalScoreGrade(score: number | null | undefined): { label: string; cls: string } | null {
+  if (score == null || Number.isNaN(score)) return null;
+  if (score >= 95) return { label: '优秀', cls: 'bg-emerald-50 text-emerald-700' };
+  if (score >= 80) return { label: '良好', cls: 'bg-sky-50 text-sky-700' };
+  if (score >= 60) return { label: '合格', cls: 'bg-amber-50 text-amber-700' };
+  return { label: '不合格', cls: 'bg-red-50 text-red-600' };
 }
 
 export interface EvalItem {
@@ -164,57 +189,168 @@ export interface CompEvalData {
 
 // 项目列表数据
 export const postEvalProjects: PostEvalProject[] = [
-  { id: 'pe-001', approvalNo: 'LX-2023-002', planNo: 'JH-2023-002', projectName: '中厚板卷厂热处理线主厂房钢结构工程', approvalDesc: '新建热处理线主厂房钢结构及围护结构', projectType: '技改项目', approvalAmount: 31200000, preApprovalAmount: 30000000, actualApprovalAmount: 31200000, approvalDate: '2023-03-15', ownerUnit: '中厚板卷厂', supervisorUnit: '工程管理部', projectManager: '王志强' },
-  { id: 'pe-002', approvalNo: 'LX-2023-008', planNo: 'JH-2023-008', projectName: '炼铁厂高炉喷煤系统改造工程', approvalDesc: '喷煤系统制粉、输送、喷吹全流程改造', projectType: '技改项目', approvalAmount: 45600000, preApprovalAmount: 44000000, actualApprovalAmount: 45600000, approvalDate: '2023-05-20', ownerUnit: '炼铁厂', supervisorUnit: '工程管理部', projectManager: '张建国' },
-  { id: 'pe-003', approvalNo: 'LX-2023-015', planNo: 'JH-2023-015', projectName: '宽厚板厂新建3号加热炉工程', approvalDesc: '新建步进梁式加热炉含土建钢结构', projectType: '基建项目', approvalAmount: 89200000, preApprovalAmount: 86000000, actualApprovalAmount: 89200000, approvalDate: '2023-06-10', ownerUnit: '宽厚板厂', supervisorUnit: '工程管理部', projectManager: '赵永刚' },
-  { id: 'pe-004', approvalNo: 'LX-2023-022', planNo: 'JH-2023-022', projectName: '烧结厂烟气循环利用改造', approvalDesc: '烧结机烟气循环利用系统建设', projectType: '环保项目', approvalAmount: 29800000, preApprovalAmount: 28000000, actualApprovalAmount: 29800000, approvalDate: '2023-08-18', ownerUnit: '烧结厂', supervisorUnit: '工程管理部', projectManager: '李卫东' },
-  { id: 'pe-005', approvalNo: 'LX-2024-003', planNo: 'JH-2024-003', projectName: '炼钢厂转炉一次除尘系统改造', approvalDesc: '3座转炉一次除尘系统超低排放改造', projectType: '环保项目', approvalAmount: 67500000, preApprovalAmount: 65000000, actualApprovalAmount: 67500000, approvalDate: '2024-01-12', ownerUnit: '炼钢厂', supervisorUnit: '工程管理部', projectManager: '周建华' },
-  { id: 'pe-006', approvalNo: 'LX-2024-007', planNo: 'JH-2024-007', projectName: '大棒厂精整线自动化改造', approvalDesc: '精整线自动探伤、修磨、打捆改造', projectType: '技改项目', approvalAmount: 23400000, preApprovalAmount: 22000000, actualApprovalAmount: 23400000, approvalDate: '2024-03-05', ownerUnit: '大棒厂', supervisorUnit: '工程管理部', projectManager: '吴国栋' },
-  { id: 'pe-007', approvalNo: 'LX-2024-011', planNo: 'JH-2024-011', projectName: '能源中心110kV变电站智能化改造', approvalDesc: '变电所智能化改造含综自系统升级', projectType: '基建项目', approvalAmount: 41200000, preApprovalAmount: 40000000, actualApprovalAmount: 41200000, approvalDate: '2024-04-22', ownerUnit: '能源中心', supervisorUnit: '工程管理部', projectManager: '郑国梁' },
-  { id: 'pe-008', approvalNo: 'LX-2024-016', planNo: 'JH-2024-016', projectName: '全厂工业水循环利用改造', approvalDesc: '工业水循环利用系统含管网改造', projectType: '环保项目', approvalAmount: 19800000, preApprovalAmount: 19000000, actualApprovalAmount: 19800000, approvalDate: '2024-06-08', ownerUnit: '能源中心', supervisorUnit: '工程管理部', projectManager: '黄明达' },
-  { id: 'pe-009', approvalNo: 'LX-2024-019', planNo: 'JH-2024-019', projectName: '中厚板厂矫直机更新改造', approvalDesc: '矫直机更新含基础改造电气配套', projectType: '技改项目', approvalAmount: 52300000, preApprovalAmount: 50000000, actualApprovalAmount: 52300000, approvalDate: '2024-07-15', ownerUnit: '中厚板卷厂', supervisorUnit: '工程管理部', projectManager: '王志强' },
-  { id: 'pe-010', approvalNo: 'LX-2024-025', planNo: 'JH-2024-025', projectName: '炼铁厂4号高炉炉顶设备更新', approvalDesc: '炉顶装料设备、均压系统、除尘系统更新', projectType: '技改项目', approvalAmount: 38800000, preApprovalAmount: 37000000, actualApprovalAmount: 38800000, approvalDate: '2024-09-01', ownerUnit: '炼铁厂', supervisorUnit: '工程管理部', projectManager: '马建国' },
-  { id: 'pe-011', approvalNo: 'LX-2024-030', planNo: 'JH-2024-030', projectName: '宽厚板厂热处理炉群控改造', approvalDesc: '5座热处理炉群控系统及自动化改造', projectType: '信息化项目', approvalAmount: 16700000, preApprovalAmount: 16000000, actualApprovalAmount: 16700000, approvalDate: '2024-10-18', ownerUnit: '宽厚板厂', supervisorUnit: '工程管理部', projectManager: '赵永刚' },
-  { id: 'pe-012', approvalNo: 'LX-2024-035', planNo: 'JH-2024-035', projectName: '炼钢厂RH精炼炉真空系统改造', approvalDesc: 'RH炉真空泵系统节能改造', projectType: '技改项目', approvalAmount: 25600000, preApprovalAmount: 24000000, actualApprovalAmount: 25600000, approvalDate: '2024-11-20', ownerUnit: '炼钢厂', supervisorUnit: '工程管理部', projectManager: '钱志宏' },
+  { id: 'pe-001', approvalNo: 'LX-2023-002', planNo: 'JH-2023-002', projectName: '中厚板卷厂热处理线主厂房钢结构工程', approvalDesc: '新建热处理线主厂房钢结构及围护结构', projectType: '技改项目', approvalAmount: 31200000, preApprovalAmount: 30000000, actualApprovalAmount: 31200000, approvalDate: '2023-03-15', ownerUnit: '中厚板卷厂', supervisorUnit: '工程管理部', projectManager: '王志强', isEarlyEval: true, selfScore: 92, compScore: 88 },
+  { id: 'pe-002', approvalNo: 'LX-2023-008', planNo: 'JH-2023-008', projectName: '炼铁厂高炉喷煤系统改造工程', approvalDesc: '喷煤系统制粉、输送、喷吹全流程改造', projectType: '技改项目', approvalAmount: 45600000, preApprovalAmount: 44000000, actualApprovalAmount: 45600000, approvalDate: '2023-05-20', ownerUnit: '炼铁厂', supervisorUnit: '工程管理部', projectManager: '张建国', isEarlyEval: false, selfScore: null, compScore: null },
+  { id: 'pe-003', approvalNo: 'LX-2023-015', planNo: 'JH-2023-015', projectName: '宽厚板厂新建3号加热炉工程', approvalDesc: '新建步进梁式加热炉含土建钢结构', projectType: '基建项目', approvalAmount: 89200000, preApprovalAmount: 86000000, actualApprovalAmount: 89200000, approvalDate: '2023-06-10', ownerUnit: '宽厚板厂', supervisorUnit: '工程管理部', projectManager: '赵永刚', isEarlyEval: false, selfScore: 88, compScore: null },
+  { id: 'pe-004', approvalNo: 'LX-2023-022', planNo: 'JH-2023-022', projectName: '烧结厂烟气循环利用改造', approvalDesc: '烧结机烟气循环利用系统建设', projectType: '环保项目', approvalAmount: 29800000, preApprovalAmount: 28000000, actualApprovalAmount: 29800000, approvalDate: '2023-08-18', ownerUnit: '烧结厂', supervisorUnit: '工程管理部', projectManager: '李卫东', isEarlyEval: true, selfScore: 85, compScore: null },
+  { id: 'pe-005', approvalNo: 'LX-2024-003', planNo: 'JH-2024-003', projectName: '炼钢厂转炉一次除尘系统改造', approvalDesc: '3座转炉一次除尘系统超低排放改造', projectType: '环保项目', approvalAmount: 67500000, preApprovalAmount: 65000000, actualApprovalAmount: 67500000, approvalDate: '2024-01-12', ownerUnit: '炼钢厂', supervisorUnit: '工程管理部', projectManager: '周建华', isEarlyEval: false, selfScore: 96, compScore: 99 },
+  { id: 'pe-006', approvalNo: 'LX-2024-007', planNo: 'JH-2024-007', projectName: '大棒厂精整线自动化改造', approvalDesc: '精整线自动探伤、修磨、打捆改造', projectType: '技改项目', approvalAmount: 23400000, preApprovalAmount: 22000000, actualApprovalAmount: 23400000, approvalDate: '2024-03-05', ownerUnit: '大棒厂', supervisorUnit: '工程管理部', projectManager: '吴国栋', isEarlyEval: false, selfScore: null, compScore: null },
+  { id: 'pe-007', approvalNo: 'LX-2024-011', planNo: 'JH-2024-011', projectName: '能源中心110kV变电站智能化改造', approvalDesc: '变电所智能化改造含综自系统升级', projectType: '基建项目', approvalAmount: 41200000, preApprovalAmount: 40000000, actualApprovalAmount: 41200000, approvalDate: '2024-04-22', ownerUnit: '能源中心', supervisorUnit: '工程管理部', projectManager: '郑国梁', isEarlyEval: true, selfScore: 90, compScore: 88 },
+  { id: 'pe-008', approvalNo: 'LX-2024-016', planNo: 'JH-2024-016', projectName: '全厂工业水循环利用改造', approvalDesc: '工业水循环利用系统含管网改造', projectType: '环保项目', approvalAmount: 19800000, preApprovalAmount: 19000000, actualApprovalAmount: 19800000, approvalDate: '2024-06-08', ownerUnit: '能源中心', supervisorUnit: '工程管理部', projectManager: '黄明达', isEarlyEval: false, selfScore: 72, compScore: null },
+  { id: 'pe-009', approvalNo: 'LX-2024-019', planNo: 'JH-2024-019', projectName: '中厚板厂矫直机更新改造', approvalDesc: '矫直机更新含基础改造电气配套', projectType: '技改项目', approvalAmount: 52300000, preApprovalAmount: 50000000, actualApprovalAmount: 52300000, approvalDate: '2024-07-15', ownerUnit: '中厚板卷厂', supervisorUnit: '工程管理部', projectManager: '王志强', isEarlyEval: false, selfScore: 80, compScore: 77 },
+  { id: 'pe-010', approvalNo: 'LX-2024-025', planNo: 'JH-2024-025', projectName: '炼铁厂4号高炉炉顶设备更新', approvalDesc: '炉顶装料设备、均压系统、除尘系统更新', projectType: '技改项目', approvalAmount: 38800000, preApprovalAmount: 37000000, actualApprovalAmount: 38800000, approvalDate: '2024-09-01', ownerUnit: '炼铁厂', supervisorUnit: '工程管理部', projectManager: '马建国', isEarlyEval: true, selfScore: 58, compScore: null },
+  { id: 'pe-011', approvalNo: 'LX-2024-030', planNo: 'JH-2024-030', projectName: '宽厚板厂热处理炉群控改造', approvalDesc: '5座热处理炉群控系统及自动化改造', projectType: '信息化项目', approvalAmount: 16700000, preApprovalAmount: 16000000, actualApprovalAmount: 16700000, approvalDate: '2024-10-18', ownerUnit: '宽厚板厂', supervisorUnit: '工程管理部', projectManager: '赵永刚', isEarlyEval: false, selfScore: null, compScore: null },
+  { id: 'pe-012', approvalNo: 'LX-2024-035', planNo: 'JH-2024-035', projectName: '炼钢厂RH精炼炉真空系统改造', approvalDesc: 'RH炉真空泵系统节能改造', projectType: '技改项目', approvalAmount: 25600000, preApprovalAmount: 24000000, actualApprovalAmount: 25600000, approvalDate: '2024-11-20', ownerUnit: '炼钢厂', supervisorUnit: '工程管理部', projectManager: '钱志宏', isEarlyEval: false, selfScore: null, compScore: null },
 ];
 
-// 评价目录数据
+/** 专评固定评价项（与综评页「专评意见」一致；不含已删除的智能化、环境提升） */
+export const PROF_EVAL_ITEM_NAMES = [
+  '环保', '安全', '消防', '节能', '信息化', '定员增减', '财务效益', '工程管理',
+] as const;
+
+/** 评价目录固定顺序：自评 → 专评项 → 综评 */
+export const FIXED_EVAL_CATALOG_DEFS: { name: string; evalType: string }[] = [
+  { name: '自评', evalType: '自评价' },
+  ...PROF_EVAL_ITEM_NAMES.map((name) => ({ name, evalType: '专业评价' })),
+  { name: '综评', evalType: '综合评价' },
+];
+
+const PROF_EVALUATORS = ['李卫东', '吴国栋', '马建国', '黄明达', '赵永刚', '冯志伟', '钱志宏', '郑国梁'];
+
+type CatalogScenario = 'all_done' | 'self_doing' | 'prof_doing' | 'benefit_delay' | 'mostly_done';
+
+function buildCatalogItems(
+  projectId: string,
+  idPrefix: string,
+  scenario: CatalogScenario,
+  selfPerson: string,
+): EvalItem[] {
+  return FIXED_EVAL_CATALOG_DEFS.map((def, idx) => {
+    const seq = idx + 1;
+    const isSelf = def.evalType === '自评价';
+    const isComp = def.evalType === '综合评价';
+    const isProf = def.evalType === '专业评价';
+    const person = isSelf || isComp ? selfPerson : PROF_EVALUATORS[idx - 1] || selfPerson;
+
+    let evalStatus = 'N未参与评价';
+    let needEval = '是';
+    let actualEndDate = '';
+    let shouldEndDate = '';
+    let isDelayed = '否';
+    let delayedTo = '';
+    let delayReason = '';
+    let actualOperator = '';
+
+    if (scenario === 'all_done') {
+      evalStatus = '已确认';
+      actualOperator = person;
+      shouldEndDate = isSelf ? '2024-03-15' : isComp ? '2024-04-10' : '2024-03-30';
+      actualEndDate = isSelf ? '2024-03-10' : isComp ? '2024-04-05' : `2024-03-${String(15 + (idx % 10)).padStart(2, '0')}`;
+    } else if (scenario === 'self_doing') {
+      if (isSelf) {
+        evalStatus = '自评中';
+        actualOperator = person;
+        shouldEndDate = '2024-06-20';
+        isDelayed = '是';
+        delayedTo = '2024-07-20';
+        delayReason = '项目部分设备调试未完成';
+      } else {
+        shouldEndDate = isComp ? '2024-08-15' : '2024-07-25';
+      }
+    } else if (scenario === 'prof_doing') {
+      if (isSelf) {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = '2024-07-10';
+        actualEndDate = '2024-07-05';
+      } else if (isProf && def.name === '环保') {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = '2024-07-25';
+        actualEndDate = '2024-07-12';
+      } else if (isProf && def.name === '节能') {
+        evalStatus = '专评中';
+        actualOperator = person;
+        shouldEndDate = '2024-07-25';
+      } else if (isProf && idx <= 4) {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = '2024-07-25';
+        actualEndDate = '2024-07-18';
+      } else {
+        shouldEndDate = isComp ? '2024-08-20' : '2024-08-05';
+      }
+    } else if (scenario === 'benefit_delay') {
+      if (isSelf) {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = '2024-09-18';
+        actualEndDate = '2024-09-10';
+      } else if (isProf && def.name === '财务效益') {
+        evalStatus = '专评中';
+        actualOperator = person;
+        shouldEndDate = '2024-09-25';
+        isDelayed = '是';
+        delayedTo = '2024-10-25';
+        delayReason = '财务数据尚未完成核算';
+      } else if (isProf && idx <= 3) {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = '2024-09-25';
+        actualEndDate = '2024-09-18';
+      } else {
+        shouldEndDate = isComp ? '2024-10-30' : '2024-10-10';
+      }
+    } else if (scenario === 'mostly_done') {
+      if (isComp) {
+        evalStatus = 'N未参与评价';
+        shouldEndDate = '2025-03-15';
+      } else {
+        evalStatus = '已确认';
+        actualOperator = person;
+        shouldEndDate = isSelf ? '2025-02-12' : '2025-02-28';
+        actualEndDate = isSelf ? '2025-02-08' : `2025-02-${String(10 + (idx % 15)).padStart(2, '0')}`;
+      }
+    }
+
+    if (isProf && def.name === '安全' && scenario === 'self_doing' && projectId === 'pe-006') {
+      needEval = '否';
+      shouldEndDate = '';
+    }
+
+    return {
+      id: `${idPrefix}-${seq}`,
+      projectId,
+      seq,
+      evalFunction: def.name,
+      smsNotify1: person,
+      smsNotify2: '',
+      designatedPerson: person,
+      actualOperator,
+      needEval,
+      evalType: def.evalType,
+      shouldEndDate,
+      systemSendDate: shouldEndDate ? shouldEndDate.slice(0, 8) + '01' : '',
+      actualEndDate,
+      draftDate: '',
+      isDelayed,
+      delayedTo,
+      delayReason,
+      evalStatus,
+      operationLogs: [],
+      deferralRecords: [],
+    };
+  });
+}
+
+// 评价目录数据（固定：自评 + 10项专评 + 综评）
 export const evalItems: Record<string, EvalItem[]> = {
-  'pe-001': [
-    { id: 'ei-001-1', projectId: 'pe-001', seq: 1, evalFunction: '项目经理', smsNotify1: '王志强', smsNotify2: '张建国', designatedPerson: '王志强', actualOperator: '王志强', needEval: '是', evalType: '自评价', shouldEndDate: '2024-03-15', systemSendDate: '2024-02-15', actualEndDate: '2024-03-10', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-2', projectId: 'pe-001', seq: 2, evalFunction: '环保评价', smsNotify1: '李卫东', smsNotify2: '陈明辉', designatedPerson: '李卫东', actualOperator: '李卫东', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-03-20', systemSendDate: '2024-02-15', actualEndDate: '2024-03-18', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-3', projectId: 'pe-001', seq: 3, evalFunction: '安全评价', smsNotify1: '吴国栋', smsNotify2: '冯志伟', designatedPerson: '吴国栋', actualOperator: '吴国栋', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-03-20', systemSendDate: '2024-02-15', actualEndDate: '2024-03-15', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-4', projectId: 'pe-001', seq: 4, evalFunction: '消防评价', smsNotify1: '马建国', smsNotify2: '周建华', designatedPerson: '马建国', actualOperator: '马建国', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-03-20', systemSendDate: '2024-02-15', actualEndDate: '2024-03-16', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-5', projectId: 'pe-001', seq: 5, evalFunction: '节能评价', smsNotify1: '黄明达', smsNotify2: '郑国梁', designatedPerson: '黄明达', actualOperator: '黄明达', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-03-20', systemSendDate: '2024-02-15', actualEndDate: '2024-03-14', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-6', projectId: 'pe-001', seq: 6, evalFunction: '经济效益评价', smsNotify1: '钱志宏', smsNotify2: '冯志伟', designatedPerson: '钱志宏', actualOperator: '钱志宏', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-03-25', systemSendDate: '2024-02-15', actualEndDate: '2024-03-22', draftDate: '2024-02-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-001-7', projectId: 'pe-001', seq: 7, evalFunction: '社会效益评价', smsNotify1: '王志强', smsNotify2: '', designatedPerson: '王志强', actualOperator: '王志强', needEval: '否', evalType: '综合评价', shouldEndDate: '', systemSendDate: '', actualEndDate: '', draftDate: '', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-  ],
-  'pe-002': [
-    { id: 'ei-002-1', projectId: 'pe-002', seq: 1, evalFunction: '项目经理', smsNotify1: '张建国', smsNotify2: '王志强', designatedPerson: '张建国', actualOperator: '张建国', needEval: '是', evalType: '自评价', shouldEndDate: '2024-06-20', systemSendDate: '2024-05-20', actualEndDate: '', draftDate: '2024-05-01', isDelayed: '是', delayedTo: '2024-07-20', delayReason: '项目部分设备调试未完成', evalStatus: '自评中', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-002-2', projectId: 'pe-002', seq: 2, evalFunction: '环保评价', smsNotify1: '陈明辉', smsNotify2: '李卫东', designatedPerson: '陈明辉', actualOperator: '', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-06-25', systemSendDate: '2024-05-20', actualEndDate: '', draftDate: '2024-05-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-002-3', projectId: 'pe-002', seq: 3, evalFunction: '安全评价', smsNotify1: '吴国栋', smsNotify2: '', designatedPerson: '吴国栋', actualOperator: '', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-06-25', systemSendDate: '2024-05-20', actualEndDate: '', draftDate: '2024-05-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-002-4', projectId: 'pe-002', seq: 4, evalFunction: '经济效益评价', smsNotify1: '钱志宏', smsNotify2: '周建华', designatedPerson: '钱志宏', actualOperator: '', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-06-30', systemSendDate: '2024-05-20', actualEndDate: '', draftDate: '2024-05-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-  ],
-  'pe-003': [
-    { id: 'ei-003-1', projectId: 'pe-003', seq: 1, evalFunction: '项目经理', smsNotify1: '赵永刚', smsNotify2: '王志强', designatedPerson: '赵永刚', actualOperator: '赵永刚', needEval: '是', evalType: '自评价', shouldEndDate: '2024-07-10', systemSendDate: '2024-06-10', actualEndDate: '2024-07-05', draftDate: '2024-06-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-003-2', projectId: 'pe-003', seq: 2, evalFunction: '环保评价', smsNotify1: '李卫东', smsNotify2: '陈明辉', designatedPerson: '李卫东', actualOperator: '李卫东', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-07-15', systemSendDate: '2024-06-10', actualEndDate: '2024-07-12', draftDate: '2024-06-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-003-3', projectId: 'pe-003', seq: 3, evalFunction: '节能评价', smsNotify1: '黄明达', smsNotify2: '郑国梁', designatedPerson: '黄明达', actualOperator: '黄明达', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-07-15', systemSendDate: '2024-06-10', actualEndDate: '', draftDate: '2024-06-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '专评中', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-003-4', projectId: 'pe-003', seq: 4, evalFunction: '社会效益评价', smsNotify1: '冯志伟', smsNotify2: '钱志宏', designatedPerson: '冯志伟', actualOperator: '', needEval: '是', evalType: '综合评价', shouldEndDate: '2024-07-20', systemSendDate: '2024-06-10', actualEndDate: '', draftDate: '2024-06-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-  ],
-  'pe-004': [
-    { id: 'ei-004-1', projectId: 'pe-004', seq: 1, evalFunction: '项目经理', smsNotify1: '李卫东', smsNotify2: '张建国', designatedPerson: '李卫东', actualOperator: '李卫东', needEval: '是', evalType: '自评价', shouldEndDate: '2024-09-18', systemSendDate: '2024-08-18', actualEndDate: '2024-09-10', draftDate: '2024-08-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-004-2', projectId: 'pe-004', seq: 2, evalFunction: '环保评价', smsNotify1: '马建国', smsNotify2: '', designatedPerson: '马建国', actualOperator: '马建国', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-09-20', systemSendDate: '2024-08-18', actualEndDate: '2024-09-18', draftDate: '2024-08-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-004-3', projectId: 'pe-004', seq: 3, evalFunction: '经济效益评价', smsNotify1: '周建华', smsNotify2: '钱志宏', designatedPerson: '周建华', actualOperator: '周建华', needEval: '是', evalType: '专业评价', shouldEndDate: '2024-09-25', systemSendDate: '2024-08-18', actualEndDate: '', draftDate: '2024-08-01', isDelayed: '是', delayedTo: '2024-10-25', delayReason: '财务数据尚未完成核算', evalStatus: '专评中', operationLogs: [], deferralRecords: [] },
-  ],
-  'pe-005': [
-    { id: 'ei-005-1', projectId: 'pe-005', seq: 1, evalFunction: '项目经理', smsNotify1: '周建华', smsNotify2: '王志强', designatedPerson: '周建华', actualOperator: '周建华', needEval: '是', evalType: '自评价', shouldEndDate: '2025-02-12', systemSendDate: '2025-01-12', actualEndDate: '2025-02-08', draftDate: '2025-01-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-005-2', projectId: 'pe-005', seq: 2, evalFunction: '环保评价', smsNotify1: '李卫东', smsNotify2: '陈明辉', designatedPerson: '李卫东', actualOperator: '李卫东', needEval: '是', evalType: '专业评价', shouldEndDate: '2025-02-15', systemSendDate: '2025-01-12', actualEndDate: '2025-02-12', draftDate: '2025-01-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-005-3', projectId: 'pe-005', seq: 3, evalFunction: '经济效益评价', smsNotify1: '钱志宏', smsNotify2: '冯志伟', designatedPerson: '钱志宏', actualOperator: '钱志宏', needEval: '是', evalType: '专业评价', shouldEndDate: '2025-02-20', systemSendDate: '2025-01-12', actualEndDate: '2025-02-18', draftDate: '2025-01-01', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: '已确认', operationLogs: [], deferralRecords: [] },
-  ],
-  'pe-006': [
-    { id: 'ei-006-1', projectId: 'pe-006', seq: 1, evalFunction: '项目经理', smsNotify1: '吴国栋', smsNotify2: '', designatedPerson: '吴国栋', actualOperator: '吴国栋', needEval: '是', evalType: '自评价', shouldEndDate: '2024-04-05', systemSendDate: '2024-03-05', actualEndDate: '', draftDate: '2024-03-01', isDelayed: '是', delayedTo: '2024-05-05', delayReason: '设备联调进度滞后', evalStatus: '自评中', operationLogs: [], deferralRecords: [] },
-    { id: 'ei-006-2', projectId: 'pe-006', seq: 2, evalFunction: '安全评价', smsNotify1: '马建国', smsNotify2: '周建华', designatedPerson: '马建国', actualOperator: '', needEval: '否', evalType: '专业评价', shouldEndDate: '', systemSendDate: '', actualEndDate: '', draftDate: '', isDelayed: '否', delayedTo: '', delayReason: '', evalStatus: 'N未参与评价', operationLogs: [], deferralRecords: [] },
-  ],
+  'pe-001': buildCatalogItems('pe-001', 'ei-001', 'all_done', '王志强'),
+  'pe-002': buildCatalogItems('pe-002', 'ei-002', 'self_doing', '张建国'),
+  'pe-003': buildCatalogItems('pe-003', 'ei-003', 'prof_doing', '赵永刚'),
+  'pe-004': buildCatalogItems('pe-004', 'ei-004', 'benefit_delay', '李卫东'),
+  'pe-005': buildCatalogItems('pe-005', 'ei-005', 'mostly_done', '周建华'),
+  'pe-006': buildCatalogItems('pe-006', 'ei-006', 'self_doing', '吴国栋'),
 };
 
 // 操作日志
@@ -262,9 +398,9 @@ function generateDeferralRecords(itemId: string): DeferralRecord[] {
         { seq: 3, nodeName: '总师室领导', reviewer: '赵明辉', status: 'approved', opinion: '批准延期。', time: '2024-06-08' },
       ],
     }],
-    'ei-004-3': [{
+    'ei-004-9': [{
       id: 'dr-2', applicant: '周建华', applyTime: '2024-09-15', originalEndDate: '2024-09-25',
-      delayedTo: '2024-10-25', delayReason: '财务数据尚未完成核算，需要等待年度财务报表出具后才能进行经济效益评价。',
+      delayedTo: '2024-10-25', delayReason: '财务数据尚未完成核算，需要等待年度财务报表出具后才能进行财务效益评价。',
       approvalNodes: [
         { seq: 1, nodeName: '本单位分管领导', reviewer: '刘志刚', status: 'approved', opinion: '同意，财务数据确实需要时间。', time: '2024-09-16' },
         { seq: 2, nodeName: '事业部中层领导', reviewer: '李志明', status: 'approved', opinion: '同意。', time: '2024-09-17' },
@@ -292,7 +428,382 @@ Object.keys(evalItems).forEach(projectId => {
   });
 });
 
-// 自评数据
+/** 列表扩展字段：是否提前后评价 / 是否自评 / 专评情况 / 是否综评 / 综评分数 */
+export function getPostEvalListExtras(project: PostEvalProject): PostEvalListExtras {
+  const items = evalItems[project.id] || [];
+  const self = items.find((i) => i.evalType === '自评价');
+  const prof = items.filter((i) => i.evalType === '专业评价' && i.needEval === '是');
+  const profDone = prof.filter((i) => i.evalStatus === '已确认').length;
+  const comp = items.find((i) => i.evalType === '综合评价');
+
+  const hasSelfEval = self
+    ? (self.evalStatus === '已确认' ? '是' : '否')
+    : (project.compScore != null ? '是' : '否');
+  const hasCompEval = comp
+    ? (comp.evalStatus === '已确认' ? '是' : '否')
+    : (project.compScore != null ? '是' : '否');
+  const profTotal = prof.length > 0 ? prof.length : PROF_EVAL_ITEM_NAMES.length;
+  const profProgress = items.length > 0
+    ? `${profDone}\\${profTotal}`
+    : (project.compScore != null ? `${profTotal}\\${profTotal}` : `0\\${profTotal}`);
+
+  const selfScore =
+    project.selfScore != null
+      ? project.selfScore
+      : (self?.evalStatus === '已确认' ? 90 : null);
+
+  return {
+    isEarlyEval: project.isEarlyEval ? '是' : '否',
+    hasSelfEval,
+    profProgress,
+    hasCompEval,
+    selfScore,
+    compScore: project.compScore,
+  };
+}
+
+/** 自评填报页附件配置（页面侧，按业务清单） */
+export const selfEvalAttachmentConfigs: AttachmentConfigLike[] = [
+  {
+    id: 'se-att-argument',
+    nodeId: 'self-eval',
+    docName: '论证意见',
+    type: '多选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-approval',
+    nodeId: 'self-eval',
+    docName: '立项文件',
+    type: '多选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 10,
+    archived: true,
+    remark: '必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-handover',
+    nodeId: 'self-eval',
+    docName: '交工验收表',
+    type: '多选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '必传',
+    templateFile: '交工验收表模板.docx',
+    enabled: true,
+  },
+  {
+    id: 'se-att-change',
+    nodeId: 'self-eval',
+    docName: '工程变更通知单',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 10,
+    archived: true,
+    remark: '涉及必传：存在工程变更时须上传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-completion',
+    nodeId: 'self-eval',
+    docName: '项目竣工验收报告',
+    type: '多选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF', 'Word(doc/docx)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '必传',
+    templateFile: '竣工验收报告模板.docx',
+    enabled: true,
+  },
+  {
+    id: 'se-att-benefit',
+    nodeId: 'self-eval',
+    docName: '效益测算过程、依据等',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 10,
+    archived: true,
+    remark: '涉及效益项目必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-cost',
+    nodeId: 'self-eval',
+    docName: '费用清单',
+    type: '多选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF', 'Excel(xls/xlsx)', 'Word(doc/docx)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '必传',
+    templateFile: '费用清单模板.xlsx',
+    enabled: true,
+  },
+  {
+    id: 'se-att-kpi',
+    nodeId: 'self-eval',
+    docName: '功能和技术经济指标考核表',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', 'Excel(xls/xlsx)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '涉及必传',
+    templateFile: '功能和技术经济指标考核表模板.xlsx',
+    enabled: true,
+  },
+  {
+    id: 'se-att-test',
+    nodeId: 'self-eval',
+    docName: '相关的检测报告及验收记录',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 10,
+    archived: true,
+    remark: '涉及必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-hottest',
+    nodeId: 'self-eval',
+    docName: '热试车报告',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '涉及必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-equip',
+    nodeId: 'self-eval',
+    docName: '设备验收报告',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 5,
+    archived: true,
+    remark: '涉及必传',
+    templateFile: '',
+    enabled: true,
+  },
+  {
+    id: 'se-att-report',
+    nodeId: 'self-eval',
+    docName: '自评价报告（PDF）',
+    type: '单选',
+    versionManaged: false,
+    required: true,
+    fileFormats: ['PDF'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 3,
+    archived: true,
+    remark: '必传：签字盖章后的自评价报告 PDF',
+    templateFile: '自评价报告模板.docx',
+    enabled: true,
+  },
+  {
+    id: 'se-att-other',
+    nodeId: 'self-eval',
+    docName: '其它（项目的获奖证书等）',
+    type: '多选',
+    versionManaged: false,
+    required: false,
+    fileFormats: ['PDF', 'Word(doc/docx)', '图片(jpg/png/bmp)'],
+    fileSize: 50,
+    fileSizeUnit: 'MB',
+    fileCount: 10,
+    archived: false,
+    remark: '涉及必传：如有获奖证书等材料时上传',
+    templateFile: '',
+    enabled: true,
+  },
+];
+
+/** 与 AttachmentConfig 对齐的轻量类型，避免循环依赖 */
+export interface AttachmentConfigLike {
+  id: string;
+  nodeId: string;
+  docName: string;
+  type: string;
+  versionManaged: boolean;
+  required: boolean;
+  fileFormats: string[];
+  fileSize: number;
+  fileSizeUnit: 'MB' | 'GB';
+  fileCount: number;
+  archived: boolean;
+  remark: string;
+  templateFile: string;
+  enabled: boolean;
+}
+
+/** 自评填报表单（按图1栏目） */
+export interface SelfEvalFillForm {
+  projectId: string;
+  itemId: string;
+  // 基本信息
+  projectName: string;
+  approvalNo: string;
+  planNo: string;
+  projectType: string;
+  ownerUnit: string;
+  supervisorUnit: string;
+  projectManager: string;
+  // 立项信息
+  approvalDate: string;
+  approvalAmount: number;
+  actualApprovalAmount: number;
+  fundSource: string;
+  approvalDesc: string;
+  // 建设目标
+  goalDesc: string;
+  goalStatus: string;
+  targetValue: string;
+  actualValue: string;
+  goalAnalysis: string;
+  goalDeviation: string;
+  // 进度
+  planStart: string;
+  actualStart: string;
+  planEnd: string;
+  actualEnd: string;
+  scheduleDeviation: string;
+  // 投资
+  totalInvest: number;
+  approvedBudget: number;
+  actualSpend: number;
+  fundProgress: string;
+  // 招标采购
+  procureMethod: string;
+  bidResult: string;
+  contractAmount: number;
+  // 技术 / 管理 / 效益
+  techImpl: string;
+  managementDesc: string;
+  econBenefit: string;
+  socialBenefit: string;
+  // 问题与经验
+  problems: string;
+  lessons: string;
+  // 结论
+  conclusion: string;
+  selfScore: number;
+  // 元信息
+  notifyPerson: string;
+  evaluator: string;
+  shouldEndTime: string;
+  evalStatus: string;
+}
+
+export function getSelfEvalFillForm(projectId: string, itemId: string): SelfEvalFillForm | null {
+  const project = postEvalProjects.find((p) => p.id === projectId);
+  if (!project) return null;
+  const item = evalItems[projectId]?.find((ei) => ei.id === itemId);
+  const amtWan = Math.round(project.approvalAmount / 10000);
+  return {
+    projectId,
+    itemId,
+    projectName: project.projectName,
+    approvalNo: project.approvalNo,
+    planNo: project.planNo,
+    projectType: project.projectType,
+    ownerUnit: project.ownerUnit,
+    supervisorUnit: project.supervisorUnit,
+    projectManager: project.projectManager,
+    approvalDate: project.approvalDate,
+    approvalAmount: project.approvalAmount,
+    actualApprovalAmount: project.actualApprovalAmount,
+    fundSource: '企业自筹',
+    approvalDesc: project.approvalDesc,
+    goalDesc: `${project.approvalDesc}，形成设计产能并稳定达产。`,
+    goalStatus: '已完成',
+    targetValue: '设计产能100%',
+    actualValue: '达产率102%',
+    goalAnalysis: '建设内容按立项批复全部完成，主要技术经济指标达到或优于设计值，项目目标总体实现。',
+    goalDeviation: '局部辅助设施按现场条件微调，不影响总体目标实现。',
+    planStart: '2023-04-01',
+    actualStart: '2023-04-08',
+    planEnd: '2024-03-31',
+    actualEnd: '2024-03-20',
+    scheduleDeviation: '提前11天完工',
+    totalInvest: project.approvalAmount,
+    approvedBudget: project.approvalAmount,
+    actualSpend: Math.round(project.actualApprovalAmount * 0.97),
+    fundProgress: '97%',
+    procureMethod: '公开招标',
+    bidResult: '中标',
+    contractAmount: Math.round(project.approvalAmount * 0.92),
+    techImpl: '采用成熟可靠工艺路线，关键设备选型合理，调试一次成功，运行稳定。',
+    managementDesc: '建立项目管理制度与质量、安全、进度控制体系，过程资料齐全，无重大质量安全事故。',
+    econBenefit: `预计年增效益约${Math.max(80, Math.round(amtWan * 0.08))}万元，投资回收期约3.5年，内部收益率达18%以上。`,
+    socialBenefit: '改善现场作业环境，降低能耗与排放，提升本质安全水平，社会效益明显。',
+    problems: '部分甲供材料到货滞后约两周，通过调整工序交叉作业消化影响。',
+    lessons: '应提前锁定长周期设备供货计划；设计联络会应充分确认接口条件。',
+    conclusion: '项目建设目标基本实现，质量、安全、环保可控，建议按程序转入专评。',
+    selfScore: project.selfScore ?? 90,
+    notifyPerson: item?.smsNotify1 || project.projectManager,
+    evaluator: item?.designatedPerson || project.projectManager,
+    shouldEndTime: item?.shouldEndDate || '',
+    evalStatus: item?.evalStatus || '自评中',
+  };
+}
+
+// 自评数据（旧表格式，专评/综评等仍可复用部分逻辑）
 export function getSelfEvalData(projectId: string, itemId: string): SelfEvalData | null {
   const project = postEvalProjects.find(p => p.id === projectId);
   if (!project) return null;
@@ -345,7 +856,7 @@ export function getProfEvalData(projectId: string, itemId: string): ProfEvalData
   const item = evalItems[projectId]?.find(ei => ei.id === itemId);
   if (!item) return null;
 
-  const isBenefitEval = item.evalFunction === '经济效益评价';
+  const isBenefitEval = item.evalFunction === '财务效益';
 
   return {
     projectId, itemId,
@@ -406,6 +917,21 @@ export function getCompEvalData(projectId: string, itemId: string): CompEvalData
   };
 }
 
+/** 综评页自动带入的专评意见（按 PROF_EVAL_ITEM_NAMES） */
+export function getCompProfOpinions(projectId: string): { name: string; opinion: string; status: string }[] {
+  const items = evalItems[projectId] || [];
+  return PROF_EVAL_ITEM_NAMES.map((name) => {
+    const hit = items.find((i) => i.evalType === '专业评价' && i.evalFunction === name);
+    const done = hit?.evalStatus === '已确认';
+    const opinion = done
+      ? `【${name}】专业评价已完成：该专项指标符合设计与规范要求，过程可控，同意通过。`
+      : hit?.evalStatus
+        ? `【${name}】当前状态：${hit.evalStatus}，意见待专评确认后自动带入。`
+        : `【${name}】暂无专评任务，系统预留自动带入位。`;
+    return { name, opinion, status: hit?.evalStatus || '未评价' };
+  });
+}
+
 // 获取审批详情
 export function getApprovalDetail(bizType: string): { approvalNo: string; applicant: string; applyTime: string; nodes: ApprovalNode[] } {
   return {
@@ -428,4 +954,201 @@ export function getEvalDetailData(projectId: string, itemId: string) {
   const project = postEvalProjects.find(p => p.id === projectId);
   const item = evalItems[projectId]?.find(ei => ei.id === itemId);
   return { self, prof, comp, project, item };
+}
+
+/** 列印报告类型：自评 / 综评 */
+export type EvalReportMode = 'self' | 'comp';
+
+export interface EvalReportProfOpinion {
+  name: string;
+  opinion: string;
+}
+
+/** 评价报告单预览/打印演示数据（对齐综合评价报告表结构） */
+export interface EvalReportData {
+  mode: EvalReportMode;
+  title: string;
+  approvalNo: string;
+  projectName: string;
+  approvalDate: string;
+  projectType: string;
+  ownerUnit: string;
+  supervisorUnit: string;
+  projectManager: string;
+  contactPhone: string;
+  planContent: string;
+  planAchievement: string;
+  planDiff: string;
+  planScore: number;
+  qualityAccept: string;
+  qualityRectify: string;
+  qualityEquipAccept: string;
+  qualityHotTest: string;
+  qualityScore: number;
+  techTarget: string;
+  techAchievement: string;
+  techDiffRate: string;
+  techScore: number;
+  benefitEffect: string;
+  benefitAchievement: string;
+  benefitDiffRate: string;
+  benefitScore: number;
+  otherTarget: string;
+  otherAchievement: string;
+  otherDiffRate: string;
+  otherScore: number;
+  budgetCostLabel: string;
+  actualCostLabel: string;
+  costSaveRate: string;
+  costScore: number;
+  budgetDuration: string;
+  actualDuration: string;
+  durationRate: string;
+  durationScore: number;
+  safetyStatus: string;
+  safetyFacility: string;
+  safetyScore: number;
+  innovateDesc: string;
+  innovateScore: number;
+  lessonContent: string;
+  lessonScore: number;
+  suggestContent: string;
+  suggestScore: number;
+  totalScore: number;
+  grade: string;
+  /** 综评才有；不含已删除的智能化、环境提升 */
+  profOpinions: EvalReportProfOpinion[];
+  opinionLabel: string;
+  opinion: string;
+  evalDept: string;
+  evalDate: string;
+}
+
+function formatAmtWan(n: number): string {
+  return `${(n / 10000).toFixed(2)} 万元`;
+}
+
+/** 生成自评/综评报告单演示数据（系统带出字段自动回显） */
+export function getEvalReportData(
+  projectId: string,
+  mode: EvalReportMode,
+): EvalReportData | null {
+  const project = postEvalProjects.find((p) => p.id === projectId);
+  if (!project) return null;
+
+  const items = evalItems[projectId] || [];
+  const selfItem = items.find((i) => i.evalType === '自评价');
+  const compItem = items.find((i) => i.evalType === '综合评价');
+  const self = getSelfEvalData(projectId, selfItem?.id || '');
+  const comp = getCompEvalData(projectId, compItem?.id || '');
+  const fill = getSelfEvalFillForm(projectId, selfItem?.id || '');
+  const base = mode === 'comp' && comp ? comp : self;
+  if (!base) return null;
+
+  const totalScore =
+    mode === 'comp'
+      ? project.compScore ??
+        (base.planScore +
+          base.qualityScore +
+          base.techScore +
+          base.benefitScore +
+          base.otherScore +
+          base.costScore +
+          base.durationScore)
+      : project.selfScore ??
+        (base.planScore +
+          base.qualityScore +
+          base.techScore +
+          base.benefitScore +
+          base.otherScore +
+          base.costScore +
+          base.durationScore);
+
+  const grade = getEvalScoreGrade(totalScore)?.label || '合格';
+  const profOpinions: EvalReportProfOpinion[] =
+    mode === 'comp'
+      ? getCompProfOpinions(projectId).map((p) => ({
+          name: p.name,
+          opinion: p.opinion,
+        }))
+      : [];
+
+  const evalDate =
+    mode === 'comp'
+      ? compItem?.actualEndDate || '2024-04-05'
+      : selfItem?.actualEndDate || '2024-03-10';
+
+  return {
+    mode,
+    title:
+      mode === 'comp'
+        ? `${project.projectName}综合评价报告`
+        : `${project.projectName}自我评价报告`,
+    approvalNo: project.approvalNo,
+    projectName: project.projectName,
+    approvalDate: project.approvalDate,
+    projectType: project.projectType,
+    ownerUnit: project.ownerUnit,
+    supervisorUnit: project.supervisorUnit,
+    projectManager: project.projectManager,
+    contactPhone: '138****5678',
+    planContent: base.planContent || project.approvalDesc,
+    planAchievement: base.planAchievement,
+    planDiff: base.planDiff,
+    planScore: base.planScore,
+    qualityAccept: base.qualityAccept === '是' ? '验收合格' : '未验收合格',
+    qualityRectify:
+      base.qualityRectify === '无' || !base.qualityRectifyDetail
+        ? '无重大整改项'
+        : base.qualityRectifyDetail,
+    qualityEquipAccept: base.qualityEquipAccept === '是' ? '设备验收通过' : '设备未验收',
+    qualityHotTest: base.qualityHotTest === '是' ? '热负荷试车完成' : '未开展热负荷试车',
+    qualityScore: base.qualityScore,
+    techTarget: base.techTarget,
+    techAchievement: base.techAchievement,
+    techDiffRate: base.techDiffRate,
+    techScore: base.techScore,
+    benefitEffect: base.benefitEffect,
+    benefitAchievement: base.benefitAchievement,
+    benefitDiffRate: base.benefitDiffRate,
+    benefitScore: base.benefitScore,
+    otherTarget: base.otherTarget,
+    otherAchievement: base.otherAchievement,
+    otherDiffRate: base.otherDiffRate,
+    otherScore: base.otherScore,
+    budgetCostLabel: formatAmtWan(base.budgetCost),
+    actualCostLabel: formatAmtWan(base.actualCost),
+    costSaveRate: base.costDiffRate.replace('-', '') || '3.0%',
+    costScore: base.costScore,
+    budgetDuration: base.budgetDuration,
+    actualDuration: base.actualDuration,
+    durationRate: base.durationDiffRate,
+    durationScore: base.durationScore,
+    safetyStatus: base.safetyStatus,
+    safetyFacility: '项目安全设施按方案到位，临边防护、消防器材及警示标识齐全。',
+    safetyScore: 5,
+    innovateDesc:
+      fill?.techImpl ||
+      '应用成熟工艺优化及局部技术创新，关键设备选型合理，调试一次成功。',
+    innovateScore: 1,
+    lessonContent:
+      fill?.lessons ||
+      '应提前锁定长周期设备供货计划；设计联络会应充分确认接口条件。',
+    lessonScore: 0,
+    suggestContent:
+      fill?.conclusion ||
+      '建议加强过程资料闭环与效益跟踪复核，持续巩固达产达效成果。',
+    suggestScore: 0,
+    totalScore: Number(totalScore.toFixed(1)),
+    grade,
+    profOpinions,
+    opinionLabel: mode === 'comp' ? '综评意见' : '自评意见',
+    opinion:
+      mode === 'comp'
+        ? '综合自评与专评结果，项目建设目标基本实现，质量、安全、环保可控，同意通过综合评价。'
+        : fill?.conclusion ||
+          '项目建设目标基本实现，质量、安全、环保可控，自评结论客观，建议按程序转入专评。',
+    evalDept: mode === 'comp' ? '总师室 / 工程管理部' : project.ownerUnit,
+    evalDate,
+  };
 }

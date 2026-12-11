@@ -9,11 +9,17 @@ import {
 import AttachmentUploadSection, {
   type AttachmentUploadMap,
 } from '@/pages/project-initiation/declaration/form/components/AttachmentUploadSection';
+import AssessmentSelectModal from '@/pages/project-contract/document/components/AssessmentSelectModal';
 import { getBreachAssessmentCreateAttachmentConfigs } from '@/mocks/archiveConfigMocks';
+import {
+  formatAssessmentAmount,
+  type ContractAssessmentAgreement,
+} from '@/mocks/assessmentItemMocks';
 import {
   breachAssessmentTypes,
   upsertBreachAssessment,
   type BreachAssessment,
+  type BreachAssessmentItemRef,
   type BreachAssessmentType,
 } from '@/mocks/contractBreachMocks';
 import {
@@ -21,6 +27,7 @@ import {
   formatCurrency,
   type ContractDocument,
 } from '@/mocks/contractDocumentMocks';
+import AssessmentItemsTable from './AssessmentItemsTable';
 
 interface Props {
   open: boolean;
@@ -41,12 +48,26 @@ function nowStr() {
   return `${todayStr()} ${p(d.getHours())}:${p(d.getMinutes())}:00`;
 }
 
+function sumAssessmentAmount(items: BreachAssessmentItemRef[]) {
+  const sum = items.reduce((s, it) => s + (Number(it.amountYuan) || 0), 0);
+  return items.length ? Math.round(sum * 100) / 100 : 0;
+}
+
+function deriveAssessmentType(items: BreachAssessmentItemRef[]): BreachAssessmentType {
+  const first = items[0]?.assessmentType;
+  if (first && (breachAssessmentTypes as string[]).includes(first)) {
+    return first as BreachAssessmentType;
+  }
+  return '管理';
+}
+
 export default function BreachAddModal({ open, contract, onClose, onSaved }: Props) {
   const attachConfigs = useMemo(() => getBreachAssessmentCreateAttachmentConfigs(), []);
   const attachRef = useRef<HTMLDivElement | null>(null);
 
   const [assessDate, setAssessDate] = useState(todayStr());
   const [assessmentType, setAssessmentType] = useState<BreachAssessmentType>('管理');
+  const [assessmentItems, setAssessmentItems] = useState<BreachAssessmentItemRef[]>([]);
   const [amount, setAmount] = useState('');
   const [payDeadline, setPayDeadline] = useState('');
   const [reason, setReason] = useState('');
@@ -55,6 +76,7 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
   const [uploads, setUploads] = useState<AttachmentUploadMap>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState('');
+  const [showAssessmentPick, setShowAssessmentPick] = useState(false);
 
   const fullName = buildContractFullName(contract.projectName, contract.contractNameSuffix) || contract.contractName;
   const initiator = '王小明';
@@ -64,6 +86,7 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
     if (!open) return;
     setAssessDate(todayStr());
     setAssessmentType('管理');
+    setAssessmentItems([]);
     setAmount('');
     setPayDeadline('');
     setReason('');
@@ -71,6 +94,7 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
     setAssessDept('工程管理部');
     setUploads({});
     setErrors({});
+    setShowAssessmentPick(false);
   }, [open, contract.id]);
 
   if (!open) return null;
@@ -80,13 +104,36 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
     setTimeout(() => setToast(''), 2200);
   };
 
+  const applyAssessmentItems = (rows: ContractAssessmentAgreement[]) => {
+    const next: BreachAssessmentItemRef[] = rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      shortName: r.shortName,
+      assessmentType: r.assessmentType,
+      amountYuan: Number(r.amountYuan) || 0,
+    }));
+    const sum = sumAssessmentAmount(next);
+    setAssessmentItems(next);
+    setAmount(next.length ? String(sum) : '');
+    setAssessmentType(deriveAssessmentType(next));
+    setShowAssessmentPick(false);
+    setErrors((e) => {
+      const n = { ...e };
+      delete n.assessmentItems;
+      delete n.amount;
+      delete n.assessmentType;
+      return n;
+    });
+  };
+
   const validate = () => {
     const next: Record<string, string> = {};
     if (!assessDate) next.assessDate = '请选择考核日期';
+    if (assessmentItems.length === 0) next.assessmentItems = '请从考核库中选择考核事项';
     if (!assessmentType) next.assessmentType = '请选择考核类型';
-    if (!amount.trim()) next.amount = '请输入考核金额';
+    if (!amount.trim()) next.amount = '请选择考核事项以自动带入考核金额';
     else if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
-      next.amount = '考核金额须为正数，最多两位小数';
+      next.amount = '考核金额须为正数';
     }
     if (!payDeadline) next.payDeadline = '请选择考核款缴纳截至时间';
     if (!reason.trim()) next.reason = '请填写考核原因';
@@ -122,6 +169,7 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
       assessTime: `${assessDate} ${new Date().toTimeString().slice(0, 8)}`,
       reason: reason.trim(),
       amountYuan: Number(amount),
+      assessmentItems,
       payDeadline,
       paymentStatus: '未缴纳',
       detail: '',
@@ -182,7 +230,11 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
             </div>
           </FormSection>
 
-          <FormSection title="考核信息" icon="ri-edit-box-line">
+          <FormSection
+            title="考核信息"
+            icon="ri-edit-box-line"
+            subtitle="须从考核事项库选择事项；考核金额按所选事项自动合计"
+          >
             <div className={formRow2Cls}>
               <FormField label="考核日期" required error={errors.assessDate}>
                 <input
@@ -205,15 +257,30 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
                   ))}
                 </select>
               </FormField>
+              <FormField label="考核事项" required fullWidth error={errors.assessmentItems}>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssessmentPick(true)}
+                    className="px-3 py-1.5 text-sm text-sky-700 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer"
+                  >
+                    <i className="ri-add-line mr-1" />
+                    从考核库中选择
+                  </button>
+                  {assessmentItems.length === 0 ? (
+                    <p className="text-xs text-steel-400 py-2">尚未选择考核事项</p>
+                  ) : (
+                    <AssessmentItemsTable items={assessmentItems} />
+                  )}
+                </div>
+              </FormField>
               <FormField label="考核金额(元)" required error={errors.amount}>
                 <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="请输入"
-                  className={formInputCls(errors.amount)}
+                  type="text"
+                  readOnly
+                  value={amount ? formatAssessmentAmount(Number(amount)) : ''}
+                  placeholder="选择考核事项后自动合计"
+                  className={formInputCls(errors.amount, { readonly: true })}
                 />
               </FormField>
               <FormField label="考核款缴纳截至时间" required error={errors.payDeadline}>
@@ -291,6 +358,14 @@ export default function BreachAddModal({ open, contract, onClose, onSaved }: Pro
           {toast}
         </div>
       )}
+
+      <AssessmentSelectModal
+        open={showAssessmentPick}
+        contractType={contract.businessType || ''}
+        selected={assessmentItems as ContractAssessmentAgreement[]}
+        onClose={() => setShowAssessmentPick(false)}
+        onConfirm={applyAssessmentItems}
+      />
     </div>
   );
 }

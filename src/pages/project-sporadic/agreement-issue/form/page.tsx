@@ -56,6 +56,7 @@ function loadAgreements(): SporadicAgreementRecord[] {
     if (s) {
       return (JSON.parse(s) as SporadicAgreementRecord[]).map(withAgreementFormFields);
     }
+    localStorage.removeItem('ng_sporadic_agreement_v9');
     localStorage.removeItem('ng_sporadic_agreement_v8');
     localStorage.removeItem('ng_sporadic_agreement_v7');
     localStorage.removeItem('ng_sporadic_agreement_v6');
@@ -151,7 +152,9 @@ export default function AgreementIssueFormPage() {
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.frameworkContractId) e.frameworkContractName = '请选择框架合同';
-    if (!form.declareName.trim()) e.declareName = '请填写申报名称';
+    if (!form.declareName.trim()) e.declareName = '请填写零星协议单名称';
+    if (!form.workLocation?.trim()) e.workLocation = '请填写作业地点';
+    else if (form.workLocation.trim().length > 50) e.workLocation = '作业地点不超过50字';
     if (!form.projectType) e.projectType = '请选择项目类型';
     if (!form.leaderName.trim()) e.leaderName = '请选择分管领导';
     if (!form.projectManager.trim()) e.projectManager = '请选择项目负责人';
@@ -185,7 +188,7 @@ export default function AgreementIssueFormPage() {
     if (Object.keys(e).length > 0) {
       const first = Object.keys(e)[0];
       const map: Record<string, string> = {
-        frameworkContractName: 'basic', declareName: 'basic', projectType: 'basic',
+        frameworkContractName: 'basic', declareName: 'basic', workLocation: 'basic', projectType: 'basic',
         leaderName: 'basic', projectManager: 'basic', projectManagerPhone: 'basic',
         implementYear: 'basic', startDate: 'basic', planDurationDays: 'basic', trackerName: 'basic',
         endDate: 'basic', budgetAmount: 'basic',
@@ -367,14 +370,27 @@ export default function AgreementIssueFormPage() {
                     placeholder="选择合同后带出，可修改"
                   />
                 </FormField>
-                <FormField label="申报名称" required error={errors.declareName} fullWidth>
+                <FormField label="零星协议单名称" required error={errors.declareName} fullWidth>
                   <input
                     value={form.declareName}
                     disabled={isView}
                     onChange={(e) => patch({ declareName: e.target.value })}
                     className={formInputCls(errors.declareName)}
-                    placeholder="请输入申报名称"
+                    placeholder="请输入零星协议单名称"
                   />
+                </FormField>
+                <FormField label="作业地点" required error={errors.workLocation} fullWidth>
+                  <div>
+                    <input
+                      value={form.workLocation || ''}
+                      disabled={isView}
+                      maxLength={50}
+                      onChange={(e) => patch({ workLocation: e.target.value.slice(0, 50) })}
+                      className={formInputCls(errors.workLocation)}
+                      placeholder="请输入作业地点"
+                    />
+                    <p className="text-xs text-steel-400 mt-1 text-right">{(form.workLocation || '').length}/50</p>
+                  </div>
                 </FormField>
                 <FormField label="项目类型" required error={errors.projectType}>
                   <select

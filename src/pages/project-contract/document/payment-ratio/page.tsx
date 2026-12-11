@@ -1,5 +1,6 @@
 ﻿import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDocumentBasePath } from '../useDocumentBasePath';
 import Layout from '@/components/feature/Layout';
 import { getContractDocumentById, formatPercent } from '@/mocks/contractDocumentMocks';
 
@@ -20,6 +21,7 @@ type RatioKey = (typeof ratioFields)[number]['key'];
 
 export default function ContractDocumentPaymentRatioPage() {
   const navigate = useNavigate();
+  const basePath = useDocumentBasePath();
   const [urlParams] = useSearchParams();
   const contractId = urlParams.get('contractId') || '';
   const contract = useMemo(() => getContractDocumentById(contractId), [contractId]);
@@ -54,7 +56,7 @@ export default function ContractDocumentPaymentRatioPage() {
           <p className="text-slate-500 mb-4">未找到合同信息</p>
           <button
             type="button"
-            onClick={() => navigate('/project-contract/document')}
+            onClick={() => navigate(basePath)}
             className="px-4 py-2 text-sm text-white rounded-md cursor-pointer"
             style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}
           >
@@ -72,7 +74,7 @@ export default function ContractDocumentPaymentRatioPage() {
           <h1 className="text-lg font-semibold text-slate-800">修改付款比例</h1>
           <button
             type="button"
-            onClick={() => navigate('/project-contract/document')}
+            onClick={() => navigate(basePath)}
             className="px-3 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer"
           >
             返回
@@ -112,7 +114,7 @@ export default function ContractDocumentPaymentRatioPage() {
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={() => navigate('/project-contract/document')}
+            onClick={() => navigate(basePath)}
             className="px-6 py-2 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
           >
             取消

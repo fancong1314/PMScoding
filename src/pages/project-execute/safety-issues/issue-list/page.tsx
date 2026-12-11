@@ -10,7 +10,6 @@ import {
 } from '@/mocks/qualitySafetyMocks';
 import IssueModal from '../components/IssueModal';
 import ReviewModal from '../components/ReviewModal';
-import ApprovalDetailModal from '../components/ApprovalDetailModal';
 import DetailModal from '../components/DetailModal';
 
 export default function IssueListPage() {
@@ -35,9 +34,6 @@ export default function IssueListPage() {
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewIssue, setReviewIssue] = useState<Issue | null>(null);
-
-  const [approvalOpen, setApprovalOpen] = useState(false);
-  const [approvalIssue, setApprovalIssue] = useState<Issue | null>(null);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailIssue, setDetailIssue] = useState<Issue | null>(null);
@@ -123,11 +119,6 @@ export default function IssueListPage() {
     setDetailOpen(true);
   };
 
-  const handleApprovalDetail = (issue: Issue) => {
-    setApprovalIssue(issue);
-    setApprovalOpen(true);
-  };
-
   const handleExport = () => {
     showToast('问题数据导出成功');
   };
@@ -157,7 +148,7 @@ export default function IssueListPage() {
     <Layout>
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">安全问题管理</h1>
+          <h1 className="text-lg font-semibold text-steel-900">安全问题检查</h1>
           <p className="text-xs text-steel-400 mt-0.5">
             合同：{contractName}（{contractNo}）
           </p>
@@ -299,9 +290,6 @@ export default function IssueListPage() {
                           <button onClick={() => handleViewDetail(issue)} className="flex items-center gap-1 px-2 py-1 text-xs text-violet-600 border border-violet-200 rounded hover:bg-violet-50 transition-colors cursor-pointer whitespace-nowrap">
                             <i className="ri-file-list-line" />查看详情
                           </button>
-                          <button onClick={() => handleApprovalDetail(issue)} className="flex items-center gap-1 px-2 py-1 text-xs text-sky-600 border border-sky-200 rounded hover:bg-sky-50 transition-colors cursor-pointer whitespace-nowrap">
-                            <i className="ri-flow-chart" />审批详情
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -369,13 +357,6 @@ export default function IssueListPage() {
           showToast(`复查${data.result === '通过' ? '通过' : '驳回'}，已更新问题状态`);
           setReviewOpen(false);
         }}
-      />
-
-      {/* 审批详情弹窗 */}
-      <ApprovalDetailModal
-        open={approvalOpen}
-        issue={approvalIssue}
-        onClose={() => { setApprovalOpen(false); setApprovalIssue(null); }}
       />
 
       {/* 查看详情弹窗 */}

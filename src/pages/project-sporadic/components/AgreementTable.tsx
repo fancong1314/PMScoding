@@ -28,7 +28,7 @@ interface Props {
   canEdit?: (row: SporadicAgreementRecord) => boolean;
   canWithdraw?: (row: SporadicAgreementRecord) => boolean;
   canUpload?: (row: SporadicAgreementRecord) => boolean;
-  /** 申报名称可点击跳转详情 */
+  /** 零星协议单名称可点击跳转详情 */
   nameClickable?: boolean;
 }
 
@@ -86,7 +86,7 @@ function HoverTip({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
-/** 紧急抢修唯一视觉标识：申报名称旁红色警示角标 */
+/** 紧急抢修唯一视觉标识：零星协议单名称旁红色警示角标 */
 function UrgentMark() {
   return (
     <HoverTip text="紧急抢修 · 需优先处理">
@@ -138,7 +138,7 @@ export default function AgreementTable({
   const showActions = mode === 'declare' || isReview || isIssue;
 
   const colSpan = (() => {
-    let n = 10; // checkbox + 序号 + 基础字段到申报状态
+    let n = 11; // checkbox + 序号 + 名称/地点等基础字段到申报状态
     if (!hideUrgentColumn) n += 1;
     if (mode === 'plan' || mode === 'budget') n += 3;
     if (mode === 'issue-issued') n += 2;
@@ -162,7 +162,8 @@ export default function AgreementTable({
               />
             </th>
             <th className={`${thCls} w-12 text-center`}>序号</th>
-            <th className={thCls}>申报名称</th>
+            <th className={thCls}>零星协议单名称</th>
+            <th className={thCls}>作业地点</th>
             {!hideUrgentColumn && <th className={`${thCls} text-center`}>是否紧急抢修</th>}
             <th className={thCls}>项目类型</th>
             <th className={thCls}>项目负责人</th>
@@ -240,6 +241,11 @@ export default function AgreementTable({
                         <span className="truncate text-steel-800" title={r.declareName}>{r.declareName}</span>
                       )}
                     </div>
+                  </td>
+                  <td className={`${tdCls} max-w-[180px]`}>
+                    <span className="truncate block" title={r.workLocation || '—'}>
+                      {r.workLocation || '—'}
+                    </span>
                   </td>
                   {!hideUrgentColumn && (
                     <td className={`${tdCls} text-center whitespace-nowrap`}>
@@ -405,6 +411,15 @@ export default function AgreementTable({
                             className="px-1.5 py-1 text-xs text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
                           >
                             签发
+                          </button>
+                        )}
+                        {mode === 'issue-issued' && r.isUrgent && (
+                          <button
+                            type="button"
+                            onClick={() => onUpload?.(r)}
+                            className="px-1.5 py-1 text-xs text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                          >
+                            预算上传
                           </button>
                         )}
                         {mode === 'issue-issued' && (

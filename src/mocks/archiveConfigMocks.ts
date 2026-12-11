@@ -98,7 +98,7 @@ export interface ArchiveConfigStore {
   conditionConfigs: Record<string, ConditionConfig[]>;
 }
 
-export const ARCHIVE_CONFIG_STORAGE_KEY = 'pms_archive_config_v19';
+export const ARCHIVE_CONFIG_STORAGE_KEY = 'pms_archive_config_v21';
 
 export const ARCHIVE_BIZ_CODES = {
   PAYMENT_DECLARE_CREATE: 'PAYMENT_DECLARE_CREATE',

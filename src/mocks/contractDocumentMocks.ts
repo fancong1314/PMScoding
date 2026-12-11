@@ -1,6 +1,8 @@
 ﻿/** 合同费用概算行（图1） */
 export interface ContractFeeLine {
   feeType: string;
+  /** 备注：当前费用包含的细项（非必填，≤20字） */
+  remark: string;
   /** 项目实际金额 */
   projectActualAmount: number;
   occupiedAmount: number;
@@ -39,15 +41,15 @@ export interface PaymentConditionItem {
   content: string;
 }
 
-/** 合同考核约定（来自考核事项管理的制度快照） */
+/** 合同考核约定（来自考核事项管理的快照） */
 export interface ContractAssessmentAgreementRef {
   id: string;
   code: string;
   shortName: string;
   assessmentType: '进度' | '质量' | '安全' | '管理' | '其他';
   amountYuan: number;
-  department: string;
   detail: string;
+  contractTypes: string[];
 }
 
 /** 合同付款条件固定清单（顺序固定） */
@@ -118,6 +120,37 @@ export function normalizePaymentConditions(
   }));
 }
 
+/** 框架合同 · 用工价格行 */
+export interface ContractLaborPriceRow {
+  id: string;
+  /** 工种 */
+  jobType: string;
+  /** 计量方式：日 / 小时 / 周 等 */
+  measureUnit: string;
+  /** 单价 */
+  unitPrice: number | '';
+  /** 包含内容 */
+  includeContent: string;
+  /** 技术等级\持证要求 */
+  skillRequirement: string;
+  /** 备注 */
+  remark: string;
+}
+
+export const LABOR_MEASURE_UNITS = ['日', '小时', '周', '月', '项'] as const;
+
+export function createEmptyLaborPriceRow(): ContractLaborPriceRow {
+  return {
+    id: `lp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    jobType: '',
+    measureUnit: '日',
+    unitPrice: '',
+    includeContent: '',
+    skillRequirement: '',
+    remark: '',
+  };
+}
+
 export interface ContractDocument {
   id: string;
   approvalNo: string;
@@ -170,7 +203,13 @@ export interface ContractDocument {
   signDept: string;
   /** 使用部门 */
   useDept: string;
-  /** 招标评定书 */
+  /**
+   * 零星工程合同管理分类：
+   * - 常规 / 框架：出现在零星工程合同列表对应 TAB
+   * - 空：仅项目合同资料管理使用
+   */
+  sporadicCategory?: '' | '常规' | '框架';
+  /** 中标通知书 */
   bidEvaluationDoc: string;
   /** 招标保证金 */
   bidBondAmount: number;
@@ -193,12 +232,16 @@ export interface ContractDocument {
   equipmentPrepayAmount: number;
   jiananPrepayAmount: number;
   otherPrepayAmount: number;
+  /** 质保金比例：实际结算金额的 X% */
+  warrantyDepositRatio: number;
   /** 承兑比例 */
   acceptanceRatio: number;
   /** 电汇比例 */
   wireTransferRatio: number;
   /** 涉及阶段（可多选） */
   involvedStages: string[];
+  /** 用工价格（框架合同管理使用，非必填） */
+  laborPrices?: ContractLaborPriceRow[];
   /** 付款条件列表（固定八项，内容非必填） */
   paymentConditions: PaymentConditionItem[];
   /** 合同考核约定（引用系统配置·考核事项） */
@@ -262,7 +305,12 @@ export function normalizeContractFeeLines(lines?: ContractFeeLine[] | null): Con
     if (!mapped) return;
     const prev = byType.get(mapped);
     if (!prev) {
-      byType.set(mapped, { ...l, feeType: mapped, taxRates: [...(l.taxRates || [])] });
+      byType.set(mapped, {
+        ...l,
+        feeType: mapped,
+        remark: (l.remark || '').slice(0, 20),
+        taxRates: [...(l.taxRates || [])],
+      });
     }
   });
   if (byType.size === CONTRACT_FEE_TYPES.length) {
@@ -282,6 +330,29 @@ export const FEE_PREPAY_AMOUNT_FIELDS = [
   { key: 'equipmentPrepayAmount' as const, feeType: '设备费', label: '设备费预付款金额' },
   { key: 'otherPrepayAmount' as const, feeType: '其他费', label: '其他费预付款金额' },
 ];
+
+/** 付款条件区：各费用项质保金比例（%） */
+export const FEE_WARRANTY_RATIO_FIELDS = [
+  { key: 'designWarrantyRatio' as const, feeType: '设计费', label: '设计费质保金比例' },
+  { key: 'jiananWarrantyRatio' as const, feeType: '建安费', label: '建安费质保金比例' },
+  { key: 'equipmentWarrantyRatio' as const, feeType: '设备费', label: '设备费质保金比例' },
+  { key: 'otherWarrantyRatio' as const, feeType: '其他费', label: '其他费质保金比例' },
+];
+
+/** 合同费用概算 · 其他费备注多选选项 */
+export const OTHER_FEE_REMARK_OPTIONS = ['勘察', '监理', '检测'] as const;
+
+export function parseOtherFeeRemarkOptions(remark?: string): string[] {
+  if (!remark?.trim()) return [];
+  return remark
+    .split(/[、,，/|]/)
+    .map((s) => s.trim())
+    .filter((s) => (OTHER_FEE_REMARK_OPTIONS as readonly string[]).includes(s));
+}
+
+export function formatOtherFeeRemarkOptions(selected: string[]): string {
+  return OTHER_FEE_REMARK_OPTIONS.filter((o) => selected.includes(o)).join('、');
+}
 
 /** 预付款比例 = 预付款金额 / 对应费用合同金额 */
 export function calcFeePrepayRatioPercent(prepayAmount: number, feeContractAmount: number): string {
@@ -335,6 +406,13 @@ export function calcFeeAmountExclTax(amount: number, taxRates: string[]): number
   return Math.round((amount / (1 + rate)) * 100) / 100;
 }
 
+const FEE_REMARK_DEMOS: Record<(typeof CONTRACT_FEE_TYPES)[number], string> = {
+  设计费: '初步设计、施工图',
+  建安费: '土建、安装施工',
+  设备费: '主机及备件',
+  其他费: '勘察、监理',
+};
+
 export function generateContractFeeLines(contractAmount: number, demandAmount = 0): ContractFeeLine[] {
   /** 设计费、建安费、设备费、其他费 */
   const weights = [0.25, 0.35, 0.3, 0.1];
@@ -348,6 +426,7 @@ export function generateContractFeeLines(contractAmount: number, demandAmount = 
     const taxRates = feeType === '设备费' ? ['13%'] : feeType === '其他费' ? ['6%'] : ['9%'];
     return {
       feeType,
+      remark: FEE_REMARK_DEMOS[feeType] || '',
       projectActualAmount: approved,
       occupiedAmount: occupied,
       availableAmount: available,
@@ -620,7 +699,7 @@ function enrichContractDocument(seed: (typeof contractDocumentSeeds)[number], in
     handlerName: seed.partyARep || '张明远',
     signDept: implementUnits[index % implementUnits.length],
     useDept: useDepts[index % useDepts.length],
-    bidEvaluationDoc: `招标评定书(${10000000 + index * 137})`,
+    bidEvaluationDoc: `中标通知书(${10000000 + index * 137})`,
     bidBondAmount: Math.round(seed.contractAmount * 0.002 * 100) / 100,
     awardAmount: seed.contractAmount,
     feeLines,
@@ -638,6 +717,7 @@ function enrichContractDocument(seed: (typeof contractDocumentSeeds)[number], in
     equipmentPrepayAmount: Math.round(feeAmt('设备费') * 0.1),
     jiananPrepayAmount: Math.round(feeAmt('建安费') * 0.1),
     otherPrepayAmount: Math.round(feeAmt('其他费') * 0.1),
+    warrantyDepositRatio: seed.jiananWarrantyRatio || 5,
     acceptanceRatio: 20,
     wireTransferRatio: 80,
     involvedStages: index % 3 === 0
@@ -645,6 +725,7 @@ function enrichContractDocument(seed: (typeof contractDocumentSeeds)[number], in
       : index % 3 === 1
         ? ['单体调试', '冷态大联调', '热试']
         : ['热试'],
+    laborPrices: buildDemoLaborPrices(index),
     prepayCondition: '合同签订后15日内支付合同金额的10%作为预付款，乙方提交等额预付款保函。',
     progressPayCondition: '按月申报进度，经监理及甲方审核后支付当月已完工程量对应价款的80%。',
     warrantyPayCondition: '竣工验收合格满一年且无质量异议后，支付质保金；质保金比例为合同金额的5%。',
@@ -663,6 +744,91 @@ function enrichContractDocument(seed: (typeof contractDocumentSeeds)[number], in
   };
 }
 
+/** 演示：框架合同用工价格 */
+function buildDemoLaborPrices(index: number): ContractLaborPriceRow[] {
+  const catalogs: ContractLaborPriceRow[][] = [
+    [
+      {
+        id: `lp-demo-${index}-1`,
+        jobType: '电焊工',
+        measureUnit: '日',
+        unitPrice: 450,
+        includeContent: '管道/钢结构焊接，含焊材',
+        skillRequirement: '持特种作业操作证；中级及以上',
+        remark: '含夜间加班加成另计',
+      },
+      {
+        id: `lp-demo-${index}-2`,
+        jobType: '起重工',
+        measureUnit: '日',
+        unitPrice: 380,
+        includeContent: '设备吊装配合、指挥',
+        skillRequirement: '持起重指挥证',
+        remark: '',
+      },
+      {
+        id: `lp-demo-${index}-3`,
+        jobType: '普工',
+        measureUnit: '小时',
+        unitPrice: 35,
+        includeContent: '现场清理、材料搬运',
+        skillRequirement: '经安全教育合格',
+        remark: '满8小时按日结算',
+      },
+    ],
+    [
+      {
+        id: `lp-demo-${index}-1`,
+        jobType: '架子工',
+        measureUnit: '日',
+        unitPrice: 420,
+        includeContent: '脚手架搭拆',
+        skillRequirement: '持架子工特种作业证',
+        remark: '',
+      },
+      {
+        id: `lp-demo-${index}-2`,
+        jobType: '电工',
+        measureUnit: '日',
+        unitPrice: 400,
+        includeContent: '临时用电、检修配合',
+        skillRequirement: '低压电工证',
+        remark: '含工具',
+      },
+    ],
+    [
+      {
+        id: `lp-demo-${index}-1`,
+        jobType: '钳工',
+        measureUnit: '日',
+        unitPrice: 360,
+        includeContent: '设备解体、对中找正',
+        skillRequirement: '中级钳工',
+        remark: '',
+      },
+      {
+        id: `lp-demo-${index}-2`,
+        jobType: '技术员',
+        measureUnit: '周',
+        unitPrice: 2800,
+        includeContent: '现场技术交底与过程指导',
+        skillRequirement: '相关专业中级职称优先',
+        remark: '按自然周计',
+      },
+      {
+        id: `lp-demo-${index}-3`,
+        jobType: '安全员',
+        measureUnit: '日',
+        unitPrice: 320,
+        includeContent: '现场安全巡查、旁站',
+        skillRequirement: '持安全员C证',
+        remark: '',
+      },
+    ],
+  ];
+  return catalogs[index % catalogs.length];
+}
+
 /** 演示：为部分合同预置考核约定 */
 function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreementRef[] {
   const catalog: ContractAssessmentAgreementRef[] = [
@@ -672,8 +838,8 @@ function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreeme
       shortName: '关键节点延误考核',
       assessmentType: '进度',
       amountYuan: 20000,
-      department: '工程管理部',
       detail: '关键节点延误超过合同约定宽限期的，按次考核；累计延误超7个日历日加重考核。',
+      contractTypes: ['工程项目类-施工', '工程项目类-总承包', '工程项目类-安装', '工程项目类-系统集成'],
     },
     {
       id: 'ai-003',
@@ -681,8 +847,8 @@ function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreeme
       shortName: '检验批不合格考核',
       assessmentType: '质量',
       amountYuan: 15000,
-      department: '质量部',
       detail: '检验批抽检不合格且整改超期未闭环的，按批次考核责任单位。',
+      contractTypes: ['工程项目类-施工', '工程项目类-总承包', '工程项目类-安装', '工程项目类-设备', '工程项目类-系统集成'],
     },
     {
       id: 'ai-005',
@@ -690,8 +856,8 @@ function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreeme
       shortName: '高处作业违规考核',
       assessmentType: '安全',
       amountYuan: 12000,
-      department: '安全环保部',
       detail: '高处作业未按规定佩戴防护、临边防护缺失等现场违章，按次考核。',
+      contractTypes: ['工程项目类-施工', '工程项目类-总承包', '工程项目类-安装', '工程项目类-设备'],
     },
     {
       id: 'ai-007',
@@ -699,8 +865,18 @@ function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreeme
       shortName: '项目管理责任制缺失考核',
       assessmentType: '管理',
       amountYuan: 10000,
-      department: '工程管理部',
       detail: '未按合同落实项目管理责任制、现场管理混乱影响履约的，予以考核。',
+      contractTypes: [
+        '工程项目类-施工',
+        '工程项目类-安装',
+        '工程项目类-设备',
+        '工程项目类-监理',
+        '工程项目类-设计',
+        '工程项目类-服务',
+        '工程项目类-总承包',
+        '工程项目类-系统集成',
+        '工程项目类-其他',
+      ],
     },
     {
       id: 'ai-009',
@@ -708,8 +884,8 @@ function buildDemoAssessmentAgreements(index: number): ContractAssessmentAgreeme
       shortName: '文明施工不达标考核',
       assessmentType: '其他',
       amountYuan: 6000,
-      department: '基建部',
       detail: '现场文明施工不达标、扬尘或物料堆放混乱经整改仍不到位的，予以考核。',
+      contractTypes: ['工程项目类-施工', '工程项目类-总承包', '工程项目类-安装', '工程项目类-其他'],
     },
   ];
   const count = 2 + (index % 3);
@@ -883,11 +1059,216 @@ const supervisorContractSeeds: Array<Partial<ContractDocument> & {
   },
 ];
 
+/** 零星工程合同 · 常规 / 框架演示种子（覆盖关键状态） */
+type SporadicSeedMeta = {
+  sporadicCategory: '常规' | '框架';
+  signDept: string;
+  useDept: string;
+  businessType: string;
+};
+
+const sporadicContractSeedDefs: Array<
+  Partial<(typeof contractDocumentSeeds)[number]> &
+    SporadicSeedMeta &
+    Pick<
+      (typeof contractDocumentSeeds)[number],
+      | 'id'
+      | 'contractNo'
+      | 'contractName'
+      | 'contractStatus'
+      | 'contractDate'
+      | 'contractAmount'
+      | 'contractorName'
+      | 'contractorNo'
+      | 'mainContent'
+      | 'planStartDate'
+      | 'planEndDate'
+    >
+> = [
+  {
+    id: 'cd-sp-r-01', contractNo: 'LXG-2026-001', contractName: '炼铁厂地坪修补零星施工合同',
+    contractorNo: 'CS-SP-01', contractorName: '贵港建安工程有限公司',
+    mainContent: '炼铁厂出铁场地坪局部修补及附属零星土建', contractDate: '2026-01-20', contractAmount: 48000,
+    contractStatus: '已确认', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '询价',
+    planStartDate: '2026-02-01', planEndDate: '2026-02-28', partyBManager: '李强', partyARep: '王磊', teamLeader: '周工',
+    sporadicCategory: '常规', signDept: '工程管理部', useDept: '炼铁事业部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-r-02', contractNo: 'LXG-2026-002', contractName: '炼钢厂栏杆更换零星施工合同',
+    contractorNo: 'CS-SP-02', contractorName: '广西精工建设有限公司',
+    mainContent: '连铸跨平台护栏及楼梯扶手更换', contractDate: '2026-02-10', contractAmount: 42000,
+    contractStatus: '待确认', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '询价',
+    planStartDate: '2026-02-20', planEndDate: '2026-03-15', partyBManager: '陈军', partyARep: '刘洋', teamLeader: '孙工',
+    sporadicCategory: '常规', signDept: '工程管理部', useDept: '炼钢事业部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-r-03', contractNo: 'LXG-2026-003', contractName: '热轧厂管道防腐零星合同',
+    contractorNo: 'CS-SP-03', contractorName: '南宁防腐保温工程有限公司',
+    mainContent: '热轧液压站区域管道防腐补涂', contractDate: '2026-03-05', contractAmount: 36000,
+    contractStatus: '已结案', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '竞争性谈判',
+    planStartDate: '2026-03-12', planEndDate: '2026-03-30', partyBManager: '黄涛', partyARep: '吴敏', teamLeader: '郑工',
+    sporadicCategory: '常规', signDept: '设备管理部', useDept: '轧钢事业部', businessType: '工程项目类-其他',
+  },
+  {
+    id: 'cd-sp-r-04', contractNo: 'LXG-2026-004', contractName: '动力厂电气零星整改合同',
+    contractorNo: 'CS-SP-04', contractorName: '广西电力安装有限公司',
+    mainContent: '配电室接地及照明整改零星施工', contractDate: '2026-03-18', contractAmount: 29500,
+    contractStatus: '已核销', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '询价',
+    planStartDate: '2026-03-25', planEndDate: '2026-04-10', partyBManager: '马超', partyARep: '徐亮', teamLeader: '何工',
+    jiananPaymentRatio: 0, equipmentPaymentRatio: 80, equipmentWarrantyRatio: 5, otherPrepayRatio: 20,
+    sporadicCategory: '常规', signDept: '能源环保部', useDept: '能源环保部', businessType: '工程项目类-设备',
+  },
+  {
+    id: 'cd-sp-r-05', contractNo: 'LXG-2026-005', contractName: '原料厂通廊检修零星合同',
+    contractorNo: 'CS-SP-01', contractorName: '贵港建安工程有限公司',
+    mainContent: '原料通廊托辊支架检修更换', contractDate: '2026-04-02', contractAmount: 45500,
+    contractStatus: '已抛送', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '询价',
+    planStartDate: '2026-04-08', planEndDate: '2026-04-25', partyBManager: '李强', partyARep: '唐伟', teamLeader: '周工',
+    sporadicCategory: '常规', signDept: '工程管理部', useDept: '炼铁事业部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-r-06', contractNo: 'LXG-2026-006', contractName: '冷轧厂地沟盖板更换合同',
+    contractorNo: 'CS-SP-02', contractorName: '广西精工建设有限公司',
+    mainContent: '酸洗区域地沟盖板更换及周边修补', contractDate: '2026-05-12', contractAmount: 31800,
+    contractStatus: '待确认', contractAttr: '非招标', frameworkContract: '否', purchaseMethod: '询价',
+    planStartDate: '2026-05-20', planEndDate: '2026-06-05', partyBManager: '陈军', partyARep: '韩雪', teamLeader: '孙工',
+    sporadicCategory: '常规', signDept: '工程管理部', useDept: '轧钢事业部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-f-01', contractNo: 'KJ-2026-101', contractName: '炼铁区域零星土建框架合同',
+    contractorNo: 'CS-SP-01', contractorName: '贵港建安工程有限公司',
+    mainContent: '炼铁区域零星土建、构筑物修补、地坪修复等框架施工', contractDate: '2026-01-08', contractAmount: 5000000,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '公开招标',
+    planStartDate: '2026-01-15', planEndDate: '2026-12-31', partyBManager: '李强', partyARep: '樊聪', teamLeader: '周工',
+    sporadicCategory: '框架', signDept: '工程管理部', useDept: '炼铁事业部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-f-02', contractNo: 'KJ-2026-102', contractName: '炼钢机电零星维修框架合同',
+    contractorNo: 'CS-SP-05', contractorName: '柳州机电安装工程有限公司',
+    mainContent: '炼钢区域机电设备零星维修、管路更换框架服务', contractDate: '2026-02-15', contractAmount: 3200000,
+    contractStatus: '已确认', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '邀请招标',
+    planStartDate: '2026-02-20', planEndDate: '2026-12-31', partyBManager: '罗斌', partyARep: '周涛', teamLeader: '叶工',
+    sporadicCategory: '框架', signDept: '设备管理部', useDept: '炼钢事业部', businessType: '工程项目类-安装',
+  },
+  {
+    id: 'cd-sp-f-03', contractNo: 'KJ-2026-103', contractName: '厂区道路零星维修框架合同',
+    contractorNo: 'CS-SP-06', contractorName: '贵港市政工程有限公司',
+    mainContent: '厂区道路坑槽修补、井盖更换等市政零星框架', contractDate: '2026-03-01', contractAmount: 1800000,
+    contractStatus: '待确认', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '公开招标',
+    planStartDate: '2026-03-10', planEndDate: '2026-12-31', partyBManager: '韦强', partyARep: '张伟', teamLeader: '蓝工',
+    sporadicCategory: '框架', signDept: '工程管理部', useDept: '工程管理部', businessType: '工程项目类-施工',
+  },
+  {
+    id: 'cd-sp-f-04', contractNo: 'KJ-2025-118', contractName: '动力厂电气零星框架合同',
+    contractorNo: 'CS-SP-04', contractorName: '广西电力安装有限公司',
+    mainContent: '动力厂电气设备零星检修与改造框架', contractDate: '2025-06-20', contractAmount: 2600000,
+    contractStatus: '已结案', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '公开招标',
+    planStartDate: '2025-07-01', planEndDate: '2025-12-31', partyBManager: '马超', partyARep: '黄伟', teamLeader: '何工',
+    jiananPaymentRatio: 0, equipmentPaymentRatio: 80, equipmentWarrantyRatio: 5, otherPrepayRatio: 20,
+    sporadicCategory: '框架', signDept: '能源环保部', useDept: '能源环保部', businessType: '工程项目类-设备',
+  },
+  {
+    id: 'cd-sp-f-05', contractNo: 'KJ-2025-122', contractName: '原料厂防腐零星框架合同',
+    contractorNo: 'CS-SP-03', contractorName: '南宁防腐保温工程有限公司',
+    mainContent: '原料区域钢结构及管道防腐保温零星框架', contractDate: '2025-08-12', contractAmount: 1500000,
+    contractStatus: '已核销', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '邀请招标',
+    planStartDate: '2025-08-20', planEndDate: '2025-12-31', partyBManager: '黄涛', partyARep: '孙丽', teamLeader: '郑工',
+    sporadicCategory: '框架', signDept: '工程管理部', useDept: '炼铁事业部', businessType: '工程项目类-其他',
+  },
+  {
+    id: 'cd-sp-f-06', contractNo: 'KJ-2026-106', contractName: '冷轧水处理零星框架合同',
+    contractorNo: 'CS-SP-07', contractorName: '广西水务工程有限公司',
+    mainContent: '冷轧水处理设施零星检修与管路更换框架', contractDate: '2026-04-18', contractAmount: 2100000,
+    contractStatus: '已抛送', contractAttr: '招标', frameworkContract: '是', purchaseMethod: '公开招标',
+    planStartDate: '2026-05-01', planEndDate: '2026-12-31', partyBManager: '覃峰', partyARep: '吴晓燕', teamLeader: '莫工',
+    sporadicCategory: '框架', signDept: '工程管理部', useDept: '轧钢事业部', businessType: '工程项目类-施工',
+  },
+];
+
+function buildSporadicSeed(
+  def: (typeof sporadicContractSeedDefs)[number],
+): (typeof contractDocumentSeeds)[number] & SporadicSeedMeta {
+  const base = contractDocumentSeeds[0];
+  const { sporadicCategory, signDept, useDept, businessType, ...patch } = def;
+  const amount = patch.contractAmount || 0;
+  return {
+    ...base,
+    ...patch,
+    approvalNo: '',
+    materialAmount: patch.materialAmount ?? Math.round(amount * 0.2),
+    underFramework: '否',
+    purchaseMethodDesc: '',
+    specialReason: '',
+    jiananDiscountRatio: patch.jiananDiscountRatio ?? 0,
+    jiananPaymentRatio: patch.jiananPaymentRatio ?? 90,
+    jiananWarrantyRatio: patch.jiananWarrantyRatio ?? 3,
+    equipmentPaymentRatio: patch.equipmentPaymentRatio ?? 0,
+    equipmentWarrantyRatio: patch.equipmentWarrantyRatio ?? 0,
+    supervisorPaymentRatio: 0,
+    supervisorWarrantyRatio: 0,
+    otherPrepayRatio: patch.otherPrepayRatio ?? 10,
+    otherWarrantyRatio: 0,
+    originalAmount: amount,
+    originalExcludingTax: Math.round(amount / 1.09),
+    originalTax: Math.round(amount - amount / 1.09),
+    originalMaterialAmount: patch.materialAmount ?? 0,
+    settlementImportAmount: 0,
+    settlementImportDate: '',
+    settlementExportAmount: 0,
+    settlementExportDate: '',
+    controlReleaseNo: '',
+    route: '',
+    supervisorEngineer: '',
+    bidLetterFile: '',
+    attachments: ['零星工程合同附件.pdf'],
+    contractTextFile: `${patch.contractNo}-合同正本.pdf`,
+    safetyBCert: '',
+    safetyBCertNo: '',
+    builderCert: '',
+    isDeleted: false,
+    sporadicCategory,
+    signDept,
+    useDept,
+    businessType,
+  };
+}
+
+const sporadicContractSeeds = sporadicContractSeedDefs.map(buildSporadicSeed);
+
+export type SporadicContractCategory = '常规' | '框架';
+
+export function isSporadicContract(c: Pick<ContractDocument, 'sporadicCategory'>): boolean {
+  return c.sporadicCategory === '常规' || c.sporadicCategory === '框架';
+}
+
+export function getSporadicContractsByCategory(category: SporadicContractCategory): ContractDocument[] {
+  return contractDocuments.filter((c) => c.sporadicCategory === category);
+}
+
 export const contractDocuments: ContractDocument[] = [
   ...contractDocumentSeeds.map(enrichContractDocument),
   ...supervisorContractSeeds.map((seed) => {
     const enriched = enrichContractDocument(seed as typeof contractDocumentSeeds[0]);
     return { ...enriched, businessType: '工程项目类-监理' };
+  }),
+  ...sporadicContractSeeds.map((seed, index) => {
+    const { sporadicCategory, signDept, useDept, businessType, ...rest } = seed;
+    const enriched = enrichContractDocument(rest as typeof contractDocumentSeeds[0], 100 + index);
+    return {
+      ...enriched,
+      sporadicCategory,
+      signDept,
+      useDept,
+      businessType: businessType || enriched.businessType,
+      frameworkContract: sporadicCategory === '框架' ? '是' : '否',
+      // 零星工程合同不挂立项/项目，列表展示用合同名称本身
+      projectName: '',
+      approvalNo: '',
+      reportUnit: '',
+      implementUnit: '',
+      contractName: seed.contractName,
+      contractNameSuffix: seed.contractName,
+    };
   }),
 ];
 
@@ -937,10 +1318,16 @@ export function createEmptyContractDocument(): ContractDocument {
     handlerName: '',
     signDept: '招标委员会',
     useDept: '',
+    sporadicCategory: '',
     bidEvaluationDoc: '',
     bidBondAmount: 0,
     awardAmount: 0,
-    feeLines: generateContractFeeLines(0).map((l) => ({ ...l, contractAmount: 0, amountExclTax: 0 })),
+    feeLines: generateContractFeeLines(0).map((l) => ({
+      ...l,
+      remark: '',
+      contractAmount: 0,
+      amountExclTax: 0,
+    })),
     partyA: defaultPartyA(),
     partyB: defaultPartyB('', ''),
     designPrepayRatio: 0,
@@ -955,9 +1342,11 @@ export function createEmptyContractDocument(): ContractDocument {
     equipmentPrepayAmount: 0,
     jiananPrepayAmount: 0,
     otherPrepayAmount: 0,
+    warrantyDepositRatio: 0,
     acceptanceRatio: 0,
     wireTransferRatio: 0,
     involvedStages: [],
+    laborPrices: [],
     paymentConditions: createDefaultPaymentConditions(),
     assessmentAgreements: [],
     prepayCondition: '',

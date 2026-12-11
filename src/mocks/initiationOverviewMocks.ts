@@ -51,13 +51,15 @@ export interface InitiationOverviewRecord {
   projectManagerPhone: string;
   startDate: string;
   endDate: string;
+  /** 竣工时间（未竣工可为空） */
+  completionDate: string;
   status: OverviewProjectStatus;
   /** 关联立项申请单，用于复用详情表单 */
   linkedPlanId: string;
   lifecycleStage: OverviewLifecycleStage;
 }
 
-export const OVERVIEW_STORAGE_KEY = 'ng_init_overview_v4';
+export const OVERVIEW_STORAGE_KEY = 'ng_init_overview_v5';
 
 export const overviewStatusMap: Record<
   OverviewProjectStatus,
@@ -100,7 +102,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '信息部', projectType: '技改-基础设施', projectMajorType: '技改',
     approvalDate: '2021-11-22', budgetAmount: 100.11, actualAmount: 100.11,
     projectManager: '小明', projectManagerPhone: '15691993333',
-    startDate: '2020-12-12', endDate: '2021-12-12', status: 'normal',
+    startDate: '2020-12-12', endDate: '2021-12-12', completionDate: '2021-12-28', status: 'normal',
     linkedPlanId: '4', lifecycleStage: 'completed',
   },
   {
@@ -108,7 +110,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '原料厂', projectType: '技改-环保改造', projectMajorType: '技改',
     approvalDate: '2022-03-15', budgetAmount: 86.50, actualAmount: 82.30,
     projectManager: '李明', projectManagerPhone: '13801380138',
-    startDate: '2022-04-01', endDate: '2023-03-31', status: 'paused',
+    startDate: '2022-04-01', endDate: '2023-03-31', completionDate: '', status: 'paused',
     linkedPlanId: '2', lifecycleStage: 'unit_debug',
   },
   {
@@ -116,7 +118,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '冷轧厂', projectType: '新建-安全环保', projectMajorType: '新建',
     approvalDate: '2023-06-08', budgetAmount: 54.00, actualAmount: 48.20,
     projectManager: '孙丽', projectManagerPhone: '13910001111',
-    startDate: '2023-07-01', endDate: '2024-06-30', status: 'terminated',
+    startDate: '2023-07-01', endDate: '2024-06-30', completionDate: '', status: 'terminated',
     linkedPlanId: 'xj2', lifecycleStage: 'approved',
   },
   {
@@ -124,7 +126,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '炼铁厂', projectType: '营缮-设备营缮', projectMajorType: '营缮',
     approvalDate: '2024-01-20', budgetAmount: 42.80, actualAmount: 41.50,
     projectManager: '王强', projectManagerPhone: '13700002222',
-    startDate: '2024-02-15', endDate: '2024-08-31', status: 'normal',
+    startDate: '2024-02-15', endDate: '2024-08-31', completionDate: '', status: 'normal',
     linkedPlanId: 'oh6', lifecycleStage: 'started',
   },
   {
@@ -132,7 +134,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '动力厂', projectType: '零固-信息化建设', projectMajorType: '零固',
     approvalDate: '2024-05-12', budgetAmount: 12.60, actualAmount: 12.60,
     projectManager: '赵芳', projectManagerPhone: '13600003333',
-    startDate: '2024-06-01', endDate: '2024-11-30', status: 'normal',
+    startDate: '2024-06-01', endDate: '2024-11-30', completionDate: '', status: 'normal',
     linkedPlanId: 'mn2', lifecycleStage: 'cold_commission',
   },
   {
@@ -140,7 +142,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '热轧厂', projectType: '技改-节能减排', projectMajorType: '技改',
     approvalDate: '2025-02-18', budgetAmount: 76.40, actualAmount: 70.00,
     projectManager: '周涛', projectManagerPhone: '13500004444',
-    startDate: '2025-03-01', endDate: '2025-12-31', status: 'paused',
+    startDate: '2025-03-01', endDate: '2025-12-31', completionDate: '', status: 'paused',
     linkedPlanId: 'tg3', lifecycleStage: 'hot_test',
   },
   {
@@ -148,7 +150,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '炼钢厂', projectType: '新建-安全环保', projectMajorType: '新建',
     approvalDate: '2025-08-05', budgetAmount: 37.00, actualAmount: 35.80,
     projectManager: '张伟', projectManagerPhone: '13400005555',
-    startDate: '2025-09-01', endDate: '2026-06-30', status: 'normal',
+    startDate: '2025-09-01', endDate: '2026-06-30', completionDate: '', status: 'normal',
     linkedPlanId: 'xj1', lifecycleStage: 'approved',
   },
   {
@@ -156,7 +158,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '工程管理部', projectType: '零固-设备更新', projectMajorType: '零固',
     approvalDate: '2025-11-11', budgetAmount: 8.20, actualAmount: 8.00,
     projectManager: '陈建华', projectManagerPhone: '13300006666',
-    startDate: '2025-12-01', endDate: '2026-03-31', status: 'normal',
+    startDate: '2025-12-01', endDate: '2026-03-31', completionDate: '2026-04-12', status: 'normal',
     linkedPlanId: 'mn1', lifecycleStage: 'post_eval',
   },
   {
@@ -164,7 +166,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '设备管理部', projectType: '技改-智能化改造', projectMajorType: '技改',
     approvalDate: '2026-01-09', budgetAmount: 91.00, actualAmount: 88.50,
     projectManager: '吴晓燕', projectManagerPhone: '13200007777',
-    startDate: '2026-02-01', endDate: '2026-12-31', status: 'terminated',
+    startDate: '2026-02-01', endDate: '2026-12-31', completionDate: '', status: 'terminated',
     linkedPlanId: 'tg2', lifecycleStage: 'finished',
   },
   {
@@ -172,7 +174,7 @@ export const initiationOverviewRecords: InitiationOverviewRecord[] = [
     businessUnit: '炼铁厂', projectType: '新建-产能扩张', projectMajorType: '新建',
     approvalDate: '2026-03-01', budgetAmount: 120.00, actualAmount: 115.00,
     projectManager: '小明', projectManagerPhone: '15691993333',
-    startDate: '2026-04-01', endDate: '2027-03-31', status: 'normal',
+    startDate: '2026-04-01', endDate: '2027-03-31', completionDate: '', status: 'normal',
     linkedPlanId: '15', lifecycleStage: 'started',
   },
 ];

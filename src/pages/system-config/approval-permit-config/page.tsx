@@ -118,7 +118,7 @@ export default function ApprovalPermitConfigPage() {
           </div>
         )}
         <div>
-          <h1 className="text-lg font-semibold text-steel-900">报批报建配置管理</h1>
+          <h1 className="text-lg font-semibold text-steel-900">报批报建配置</h1>
           <p className="text-xs text-steel-400 mt-0.5">左侧选择方案与阶段，右侧新增或维护适用类型、适用阶段、办结附件与办理指引</p>
         </div>
 

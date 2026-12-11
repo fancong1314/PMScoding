@@ -13,11 +13,14 @@ import {
   withAgreementFormFields,
   type SporadicAgreementRecord,
   type SporadicAgreementStatus,
+  type SporadicAttachmentMap,
+  type SporadicBudgetEstimate,
 } from '@/mocks/sporadicProjectMocks';
 import AgreementTable from '../components/AgreementTable';
 import AgreementOpLogModal from '../components/AgreementOpLogModal';
 import ListPagination from '../components/ListPagination';
 import ReasonDialog from '../components/ReasonDialog';
+import BudgetUploadModal from '../agreement-review/components/BudgetUploadModal';
 
 type IssueTab = 'pending' | 'issued';
 type ReasonAction = 'return' | 'reject';
@@ -31,6 +34,8 @@ function getStored(): SporadicAgreementRecord[] {
   try {
     const s = localStorage.getItem(AGREEMENT_DECLARE_STORAGE_KEY);
     if (s) return (JSON.parse(s) as SporadicAgreementRecord[]).map(withAgreementFormFields);
+    localStorage.removeItem('ng_sporadic_agreement_v9');
+    localStorage.removeItem('ng_sporadic_agreement_v8');
     localStorage.removeItem('ng_sporadic_agreement_v7');
     localStorage.removeItem('ng_sporadic_agreement_v6');
     localStorage.removeItem('ng_sporadic_agreement_v5');
@@ -56,6 +61,7 @@ export default function AgreementIssuePage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [logTarget, setLogTarget] = useState<SporadicAgreementRecord | null>(null);
+  const [budgetTarget, setBudgetTarget] = useState<SporadicAgreementRecord | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [reasonAction, setReasonAction] = useState<ReasonAction | null>(null);
   const [reasonTargets, setReasonTargets] = useState<SporadicAgreementRecord[]>([]);
@@ -173,6 +179,41 @@ export default function AgreementIssuePage() {
     setReasonTargets([]);
   };
 
+  const handleBudgetSubmit = (payload: {
+    estimate: SporadicBudgetEstimate;
+    total: number;
+    uploader: string;
+    uploadTime: string;
+    attachments: SporadicAttachmentMap;
+    budgetRemark: string;
+  }) => {
+    if (!budgetTarget) return;
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === budgetTarget.id
+          ? withAgreementFormFields({
+              ...r,
+              budgetEstimate: payload.estimate,
+              budgetAmount: payload.total,
+              amount: payload.total,
+              budgetStatus: 'approved',
+              budgetUploader: payload.uploader,
+              budgetUploadTime: payload.uploadTime,
+              budgetAttachments: payload.attachments,
+              budgetRemark: payload.budgetRemark,
+            })
+          : r,
+      ),
+    );
+    appendAgreementOpLog({
+      bizId: budgetTarget.id,
+      operation: '预算上传',
+      remark: payload.budgetRemark || '紧急抢修已签发协议单提交项目预算及预算明细表',
+    });
+    setBudgetTarget(null);
+    showToast('预算已提交');
+  };
+
   const inputCls =
     'w-full px-3 py-2 text-sm border border-steel-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-slate-50';
 
@@ -181,7 +222,9 @@ export default function AgreementIssuePage() {
       <div className="space-y-3">
         <div>
           <h1 className="text-lg font-semibold text-steel-900">零星协议单签发</h1>
-          <p className="text-xs text-steel-400 mt-0.5">待签发协议单可查看详情并办理签发，支持退回与驳回</p>
+          <p className="text-xs text-steel-400 mt-0.5">
+            待签发协议单可查看详情并办理签发；已签发且紧急抢修的协议单支持预算上传
+          </p>
         </div>
 
         <div className="bg-white rounded-lg border border-steel-200 px-1 py-1 inline-flex flex-wrap gap-0.5">
@@ -214,7 +257,7 @@ export default function AgreementIssuePage() {
         <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">
           <div className="grid grid-cols-3 gap-x-6 gap-y-3">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">申报名称</label>
+              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">零星协议单名称</label>
               <input value={filterName} onChange={(e) => setFilterName(e.target.value)} placeholder="模糊匹配" className={inputCls} />
             </div>
             <div className="flex items-center gap-2">
@@ -322,6 +365,9 @@ export default function AgreementIssuePage() {
             nameClickable
             onDetail={(row) => navigate(`/project-sporadic/agreement-issue/form?mode=view&id=${row.id}`)}
             onIssue={(row) => navigate(`/project-sporadic/agreement-issue/form?mode=issue&id=${row.id}`)}
+            onUpload={(row) => {
+              if (activeTab === 'issued' && row.isUrgent) setBudgetTarget(row);
+            }}
             onLog={(row) => setLogTarget(row)}
           />
           <ListPagination
@@ -339,6 +385,18 @@ export default function AgreementIssuePage() {
         bizId={logTarget?.id || ''}
         title={logTarget?.declareName || ''}
         onClose={() => setLogTarget(null)}
+      />
+
+      <BudgetUploadModal
+        open={!!budgetTarget}
+        declareName={budgetTarget?.declareName || ''}
+        initialUploader={budgetTarget?.budgetUploader || '樊聪'}
+        initialUploadTime={budgetTarget?.budgetUploadTime || ''}
+        initialEstimate={budgetTarget?.budgetEstimate}
+        initialAttachments={budgetTarget?.budgetAttachments || {}}
+        initialRemark={budgetTarget?.budgetRemark || ''}
+        onClose={() => setBudgetTarget(null)}
+        onSubmit={handleBudgetSubmit}
       />
 
       <ReasonDialog

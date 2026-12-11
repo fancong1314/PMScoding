@@ -2,6 +2,109 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
 import { postEvalProjects, evalItems, getApprovalDetail, type PostEvalProject, type EvalItem, type DeferralRecord } from '@/mocks/postEvaluationMocks';
+import { employees } from '@/mocks/projectPrepareMocks';
+
+const POLICY_DOC = {
+  name: '后评价管理办法',
+  fileName: '后评价管理办法.pdf',
+  sizeLabel: '403.5 KB',
+};
+
+type PersonPickerField = 'notify' | 'evaluator';
+
+function PersonPickerModal({
+  title,
+  currentName,
+  onClose,
+  onSelect,
+}: {
+  title: string;
+  currentName: string;
+  onClose: () => void;
+  onSelect: (name: string) => void;
+}) {
+  const [keyword, setKeyword] = useState('');
+  const list = useMemo(() => {
+    const k = keyword.trim().toLowerCase();
+    if (!k) return employees;
+    return employees.filter(
+      (e) =>
+        e.name.toLowerCase().includes(k) ||
+        e.employeeNo.toLowerCase().includes(k) ||
+        e.department.toLowerCase().includes(k),
+    );
+  }, [keyword]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh]" onClick={onClose}>
+      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[640px] max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+          <div>
+            <h2 className="text-base font-semibold text-slate-800">{title}</h2>
+            <p className="text-xs text-slate-400 mt-0.5">支持按工号、姓名搜索</p>
+          </div>
+          <button type="button" onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer">
+            <i className="ri-close-line text-slate-500" />
+          </button>
+        </div>
+        <div className="px-5 py-3 border-b border-slate-100">
+          <div className="relative">
+            <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+            <input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="搜索工号 / 姓名"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              autoFocus
+            />
+          </div>
+        </div>
+        <div className="flex-1 overflow-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 sticky top-0">
+              <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-600">工号</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-600">姓名</th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-600">部门</th>
+                <th className="px-4 py-2.5 text-center text-xs font-semibold text-slate-600 w-20">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-400">暂无匹配人员</td>
+                </tr>
+              ) : (
+                list.map((emp) => {
+                  const active = currentName === emp.name;
+                  return (
+                    <tr key={emp.id} className={`border-b border-slate-100 ${active ? 'bg-emerald-50/60' : 'hover:bg-slate-50'}`}>
+                      <td className="px-4 py-2.5 font-mono text-xs text-slate-500">{emp.employeeNo}</td>
+                      <td className="px-4 py-2.5 text-slate-800 font-medium text-xs">{emp.name}</td>
+                      <td className="px-4 py-2.5 text-slate-600 text-xs">{emp.department}</td>
+                      <td className="px-4 py-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => onSelect(emp.name)}
+                          className="px-2.5 py-1 text-xs text-sky-600 hover:bg-sky-50 rounded cursor-pointer"
+                        >
+                          选择
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
+          <button type="button" onClick={onClose} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">取消</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function EvaluationCatalogPage() {
   const navigate = useNavigate();
@@ -12,10 +115,9 @@ export default function EvaluationCatalogPage() {
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const pageSize = 15;
 
   // Modal states
-  const [showSmsModal, setShowSmsModal] = useState(false);
   const [showDeadlineModal, setShowDeadlineModal] = useState(false);
   const [showNeedEvalModal, setShowNeedEvalModal] = useState(false);
   const [showDeferralModal, setShowDeferralModal] = useState(false);
@@ -25,6 +127,8 @@ export default function EvaluationCatalogPage() {
   const [showApprovalDetailModal, setShowApprovalDetailModal] = useState(false);
   const [showTerminationModal, setShowTerminationModal] = useState(false);
   const [showApprovalFlowModal, setShowApprovalFlowModal] = useState(false);
+  const [personPicker, setPersonPicker] = useState<{ itemId: string; field: PersonPickerField } | null>(null);
+  const [showPolicyPreview, setShowPolicyPreview] = useState(false);
   const [selectedItem, setSelectedItem] = useState<EvalItem | null>(null);
   // Termination states
   const [terminationReason, setTerminationReason] = useState('');
@@ -35,7 +139,6 @@ export default function EvaluationCatalogPage() {
   const [currentDeferralRecords, setCurrentDeferralRecords] = useState<DeferralRecord[]>([]);
 
   // Form states
-  const [smsPerson, setSmsPerson] = useState('');
   const [newDeadline, setNewDeadline] = useState('');
   const [needEvalValue, setNeedEvalValue] = useState('是');
   const [delayDate, setDelayDate] = useState('');
@@ -58,13 +161,6 @@ export default function EvaluationCatalogPage() {
   };
 
   const showSuccess = (msg: string) => { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 2000); };
-
-  const handleBatchSms = () => {
-    if (selectedIds.size === 0) { alert('请先勾选评价细项'); return; }
-    if (!smsPerson.trim()) { alert('请选择新的短信通知人2'); return; }
-    setLocalItems(prev => prev.map(item => selectedIds.has(item.id) ? { ...item, smsNotify2: smsPerson } : item));
-    setShowSmsModal(false); setSmsPerson(''); showSuccess(`已批量修改${selectedIds.size}条评价细项的短信通知人2`);
-  };
 
   const handleBatchDeadline = () => {
     if (selectedIds.size === 0) { alert('请先勾选评价细项'); return; }
@@ -149,9 +245,27 @@ export default function EvaluationCatalogPage() {
     setShowEvalDetailModal(true);
   };
 
-  const handleDesignatedChange = (itemId: string, value: string) => {
-    setLocalItems(prev => prev.map(item => item.id === itemId ? { ...item, designatedPerson: value } : item));
+  const handlePersonSelect = (name: string) => {
+    if (!personPicker) return;
+    const { itemId, field } = personPicker;
+    setLocalItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== itemId) return item;
+        if (field === 'notify') return { ...item, smsNotify1: name };
+        return { ...item, designatedPerson: name };
+      }),
+    );
+    setPersonPicker(null);
+    showSuccess(`已更新${field === 'notify' ? '消息通知人' : '评价人'}为「${name}」`);
   };
+
+  const handleNeedEvalChange = (itemId: string, value: string) => {
+    setLocalItems((prev) => prev.map((item) => (item.id === itemId ? { ...item, needEval: value } : item)));
+  };
+
+  const personPickerItem = personPicker
+    ? localItems.find((item) => item.id === personPicker.itemId) || null
+    : null;
 
   const evalStatusStyle = (s: string) => {
     if (s === '已确认') return 'bg-emerald-100 text-emerald-700';
@@ -166,11 +280,26 @@ export default function EvaluationCatalogPage() {
     btns.push({ label: '延期申请', onClick: () => { setSelectedItem(item); setShowDeferralModal(true); } });
     btns.push({ label: '延期记录', onClick: () => openDeferralRecord(item) });
     btns.push({ label: '操作日志', onClick: () => openOperationLog(item) });
-    if (item.evalType === '自评价') btns.push({ label: '自评', onClick: () => navigate(`/project-close/post-evaluation/self-eval?projectId=${item.projectId}&itemId=${item.id}`), style: 'bg-sky-500' });
+    if (item.evalType === '自评价') {
+      btns.push({ label: '自评', onClick: () => navigate(`/project-close/post-evaluation/self-eval?projectId=${item.projectId}&itemId=${item.id}`), style: 'bg-sky-500' });
+      btns.push({
+        label: '列印报告',
+        onClick: () =>
+          navigate(`/project-close/post-evaluation/report?projectId=${item.projectId}&mode=self`),
+        style: 'bg-emerald-600',
+      });
+    }
     if (item.evalType === '专业评价')
       btns.push({ label: '专评', onClick: () => navigate(`/project-close/post-evaluation/prof-eval?projectId=${item.projectId}&itemId=${item.id}`), style: 'bg-amber-500' });
-    if (item.evalType === '综合评价')
+    if (item.evalType === '综合评价') {
       btns.push({ label: '综评', onClick: () => navigate(`/project-close/post-evaluation/comp-eval?projectId=${item.projectId}&itemId=${item.id}`), style: 'bg-violet-500' });
+      btns.push({
+        label: '列印报告',
+        onClick: () =>
+          navigate(`/project-close/post-evaluation/report?projectId=${item.projectId}&mode=comp`),
+        style: 'bg-emerald-600',
+      });
+    }
     btns.push({ label: '评价详情', onClick: () => openEvalDetail(item) });
     return btns;
   };
@@ -198,27 +327,55 @@ export default function EvaluationCatalogPage() {
         </div>
 
         {/* Project Info */}
-        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-          <div><span className="text-slate-500">项目号：</span>
-            <span className="text-slate-800 font-medium">{project.approvalNo}</span>
-            <span className="text-sky-500 ml-2 cursor-pointer hover:underline">点击查看立项生命周期信息</span>
+        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+          <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+            <div className="min-w-0">
+              <span className="text-slate-500">项目号：</span>
+              <span className="text-slate-800 font-medium">{project.approvalNo}</span>
+              <span className="text-sky-500 ml-2 cursor-pointer hover:underline whitespace-nowrap">点击查看立项生命周期信息</span>
+            </div>
+            <div className="min-w-0 truncate" title={project.projectName}>
+              <span className="text-slate-500">项目名称：</span>
+              <span className="text-slate-800">{project.projectName}</span>
+            </div>
           </div>
-          <div><span className="text-slate-500">项目名称：</span><span className="text-slate-800">{project.projectName}</span></div>
-          <div className="flex items-center gap-2">
-            <span className="text-slate-500">立项信息上传：</span>
-            <div className="flex items-center gap-1 px-2 py-1 border border-dashed border-slate-300 rounded cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/30 transition-colors">
-              <i className="ri-upload-cloud-2-line text-slate-400 text-xs" />
-              <span className="text-xs text-slate-400">点击上传</span>
+          <div className="inline-flex items-center gap-2.5 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg shadow-sm shrink-0 self-start lg:self-center">
+            <div className="flex flex-col items-center shrink-0 w-8">
+              <i className="ri-file-pdf-2-fill text-xl text-red-500 leading-none" />
+              <span className="text-[9px] font-semibold text-slate-500 mt-0.5 tracking-wide">PDF</span>
+            </div>
+            <div className="min-w-0 pr-1">
+              <p className="text-xs text-slate-800 font-medium whitespace-nowrap">{POLICY_DOC.name}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">{POLICY_DOC.sizeLabel}</p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0 pl-2 border-l border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowPolicyPreview(true)}
+                className="text-xs text-sky-600 hover:text-sky-700 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                预览
+              </button>
+              <button
+                type="button"
+                onClick={() => showSuccess(`已开始下载「${POLICY_DOC.fileName}」`)}
+                className="text-xs text-sky-600 hover:text-sky-700 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                下载
+              </button>
             </div>
           </div>
         </div>
 
+        <div className="mx-5 mt-3 mb-1 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800 leading-relaxed flex items-start gap-2">
+          <i className="ri-information-line text-amber-600 mt-0.5 shrink-0" />
+          <p>
+            项目竣工后 365 天（一年）开始后评价；开始后评价后项目自评需在 25 天内完成，自评结束后在 15 天内完成专评，专评结束后在 20 天内完成综评。
+          </p>
+        </div>
+
         {/* Batch Operations */}
         <div className="px-5 py-2.5 border-b border-slate-200 flex items-center gap-2 flex-wrap">
-          <button onClick={() => { if (selectedIds.size === 0) { alert('请先勾选评价细项'); return; } setShowSmsModal(true); }}
-            className="px-3 py-1.5 text-xs border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
-            <i className="ri-user-shared-line" />批量修改短信通知人
-          </button>
           <button onClick={() => { if (selectedIds.size === 0) { alert('请先勾选评价细项'); return; } setShowDeadlineModal(true); }}
             className="px-3 py-1.5 text-xs border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
             <i className="ri-time-line" />批量修改评价截至时间
@@ -255,11 +412,11 @@ export default function EvaluationCatalogPage() {
                   <input type="checkbox" checked={selectedIds.size === paginatedItems.length && paginatedItems.length > 0} onChange={toggleSelectAll} />
                 </th>
                 <th className="sticky left-10 bg-slate-50 z-10 px-2 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center w-12">序号</th>
-                <th className="sticky left-[88px] bg-slate-50 z-10 px-3 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center min-w-[120px]">评价职能</th>
-                {['短信通知人1','短信通知人2','指定人','实际操作人','是否需要后评价','评价类型','应结束评价时间','系统发送信息时间','实际结束时间','拟稿时间','是否延期','延期至','延期原因','评价状态'].map(h => (
+                <th className="sticky left-[88px] bg-slate-50 z-10 px-3 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center min-w-[120px]">评价项</th>
+                {['消息通知人','评价人','实际评价人','是否需要后评价','评价类型','应结束评价时间','实际结束时间','是否延期','延期至','延期原因','评价状态'].map(h => (
                   <th key={h} className="px-3 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center min-w-[100px]">{h}</th>
                 ))}
-                <th className="sticky right-0 bg-slate-50 z-10 px-3 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center min-w-[280px]">操作</th>
+                <th className="sticky right-0 bg-slate-50 z-10 px-3 py-2.5 text-xs font-semibold text-slate-600 whitespace-nowrap text-center min-w-[340px]">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -272,23 +429,48 @@ export default function EvaluationCatalogPage() {
                     </td>
                     <td className="sticky left-10 bg-white z-10 px-2 py-2 text-slate-700 text-center whitespace-nowrap text-xs">{item.seq}</td>
                     <td className="sticky left-[88px] bg-white z-10 px-3 py-2 text-slate-700 whitespace-nowrap text-xs font-medium">{item.evalFunction}</td>
-                    <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.smsNotify1 || '-'}</td>
-                    <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.smsNotify2 || '-'}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap text-xs">
-                      <input type="text" value={item.designatedPerson} onChange={e => handleDesignatedChange(item.id, e.target.value)}
-                        className="w-20 px-1.5 py-0.5 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500" />
+                      <button
+                        type="button"
+                        onClick={() => setPersonPicker({ itemId: item.id, field: 'notify' })}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded hover:bg-sky-100 cursor-pointer max-w-[120px]"
+                        title="点击选择消息通知人"
+                      >
+                        <span className="truncate">{item.smsNotify1 || '请选择'}</span>
+                        <i className="ri-user-search-line shrink-0" />
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 text-center whitespace-nowrap text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setPersonPicker({ itemId: item.id, field: 'evaluator' })}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded hover:bg-sky-100 cursor-pointer max-w-[120px]"
+                        title="点击选择评价人"
+                      >
+                        <span className="truncate">{item.designatedPerson || '请选择'}</span>
+                        <i className="ri-user-search-line shrink-0" />
+                      </button>
                     </td>
                     <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.actualOperator || '-'}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap text-xs">
-                      <span className={`px-1.5 py-0.5 rounded text-xs ${item.needEval === '是' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>{item.needEval}</span>
+                      <select
+                        value={item.needEval}
+                        onChange={(e) => handleNeedEvalChange(item.id, e.target.value)}
+                        className={`px-1.5 py-0.5 text-xs border rounded cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500/50 ${
+                          item.needEval === '是'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-slate-50 text-slate-600'
+                        }`}
+                      >
+                        <option value="是">是</option>
+                        <option value="否">否</option>
+                      </select>
                     </td>
                     <td className="px-3 py-2 text-center whitespace-nowrap text-xs">
                       <span className={`px-1.5 py-0.5 rounded text-xs ${item.evalType === '自评价' ? 'bg-sky-50 text-sky-600' : item.evalType === '专业评价' ? 'bg-amber-50 text-amber-600' : 'bg-violet-50 text-violet-600'}`}>{item.evalType}</span>
                     </td>
                     <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.shouldEndDate || '-'}</td>
-                    <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.systemSendDate || '-'}</td>
                     <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.actualEndDate || '-'}</td>
-                    <td className="px-3 py-2 text-slate-600 text-center whitespace-nowrap text-xs">{item.draftDate || '-'}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap text-xs">
                       <span className={`px-1.5 py-0.5 rounded text-xs ${item.isDelayed === '是' ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-500'}`}>{item.isDelayed}</span>
                     </td>
@@ -334,22 +516,60 @@ export default function EvaluationCatalogPage() {
         )}
       </div>
 
-      {/* Modal: 批量修改短信通知人 */}
-      {showSmsModal && (
-        <ModalWrapper title="批量修改短信通知人" onClose={() => setShowSmsModal(false)}>
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs text-slate-600 mb-1 block">新的短信通知人2 <span className="text-red-500">*</span></label>
-              <select value={smsPerson} onChange={e => setSmsPerson(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
-                <option value="">请选择</option>
-                {['王志强','张建国','李卫东','赵永刚','陈明辉','吴国栋','钱志宏','周建华','黄明达','郑国梁','马建国','冯志伟'].map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
+      {personPicker && personPickerItem && (
+        <PersonPickerModal
+          title={personPicker.field === 'notify' ? '选择消息通知人' : '选择评价人'}
+          currentName={
+            personPicker.field === 'notify'
+              ? personPickerItem.smsNotify1 || ''
+              : personPickerItem.designatedPerson || ''
+          }
+          onClose={() => setPersonPicker(null)}
+          onSelect={handlePersonSelect}
+        />
+      )}
+
+      {showPolicyPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => setShowPolicyPreview(false)}>
+          <div
+            className="bg-white rounded-lg shadow-xl w-[720px] max-w-[94vw] max-h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-slate-800 truncate">预览 - {POLICY_DOC.name}</h2>
+                <p className="text-xs text-slate-400 mt-0.5">{POLICY_DOC.fileName} · {POLICY_DOC.sizeLabel}</p>
+              </div>
+              <button type="button" onClick={() => setShowPolicyPreview(false)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer shrink-0">
+                <i className="ri-close-line text-slate-500" />
+              </button>
             </div>
-            <div className="text-xs text-slate-500">已选细项数量：<span className="font-medium text-slate-800">{selectedIds.size}</span></div>
+            <div className="flex-1 overflow-auto bg-slate-50 p-6 min-h-[360px] flex items-center justify-center">
+              <div className="w-full max-w-lg rounded-md border border-dashed border-slate-200 bg-white px-6 py-14 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <i className="ri-file-pdf-2-line text-5xl text-red-400" />
+                <p className="text-sm text-slate-600 font-medium">{POLICY_DOC.name}</p>
+                <p className="text-xs">PDF 文档预览（演示）</p>
+                <p className="text-xs text-slate-400">贵港钢铁工程项目管理系统 · 后评价管理制度文件</p>
+              </div>
+            </div>
+            <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => showSuccess(`已开始下载「${POLICY_DOC.fileName}」`)}
+                className="px-4 py-1.5 text-sm text-sky-600 border border-sky-200 rounded-md hover:bg-sky-50 cursor-pointer whitespace-nowrap"
+              >
+                下载
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPolicyPreview(false)}
+                className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+              >
+                关闭
+              </button>
+            </div>
           </div>
-          <ModalFooter onCancel={() => { setShowSmsModal(false); setSmsPerson(''); }} onConfirm={handleBatchSms} confirmText="确认" />
-        </ModalWrapper>
+        </div>
       )}
 
       {/* Modal: 批量修改评价截至时间 */}

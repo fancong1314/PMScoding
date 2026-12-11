@@ -3,8 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/feature/Layout';
 import { postEvalProjects, getProfEvalData, getApprovalDetail, evalItems, type ProfEvalData } from '@/mocks/postEvaluationMocks';
 
-// 呈核配置弹窗
-function PresentModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
+// 提交配置弹窗
+function SubmitModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
   const [steps, setSteps] = useState([
     { id: 's1', name: '本单位分管领导', approver: '刘志刚', order: 1 },
     { id: 's2', name: '事业部中层领导', approver: '李志明', order: 2 },
@@ -15,7 +15,7 @@ function PresentModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: ()
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh]" onClick={onClose}>
       <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[600px] max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-          <h2 className="text-base font-semibold text-slate-800">呈核 - 自定义审批流配置</h2>
+          <h2 className="text-base font-semibold text-slate-800">提交 - 自定义审批流配置</h2>
           <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer"><i className="ri-close-line text-slate-500" /></button>
         </div>
         <div className="px-5 py-4">
@@ -40,13 +40,13 @@ function PresentModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: ()
             </button>
           </div>
           <div className="mt-4">
-            <label className="text-xs text-slate-600 block mb-1">呈核说明（可选）</label>
-            <textarea value={opinion} onChange={e => setOpinion(e.target.value)} rows={3} placeholder="请输入呈核说明..." className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 resize-none" />
+            <label className="text-xs text-slate-600 block mb-1">提交说明（可选）</label>
+            <textarea value={opinion} onChange={e => setOpinion(e.target.value)} rows={3} placeholder="请输入提交说明..." className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 resize-none" />
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200">
           <button onClick={onClose} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">取消</button>
-          <button onClick={onSubmit} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>确认发起审批</button>
+          <button onClick={onSubmit} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>确认提交</button>
         </div>
       </div>
     </div>
@@ -62,10 +62,7 @@ export default function ProfEvalPage() {
   const project = postEvalProjects.find(p => p.id === projectId);
   const evalData = getProfEvalData(projectId, itemId);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
-  const [showPresentModal, setShowPresentModal] = useState(false);
-  const [showReturnModal, setShowReturnModal] = useState(false);
-  const [returnNode, setReturnNode] = useState<string>('');
-  const [returnReason, setReturnReason] = useState('');
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [form, setForm] = useState<ProfEvalData | null>(null);
   useEffect(() => { if (evalData) setForm({ ...evalData }); }, [projectId, itemId]);
@@ -75,8 +72,7 @@ export default function ProfEvalPage() {
     // We check the eval item from the project's evalItems
     const allItems = Object.values(evalItems).flat();
     const found = allItems.find(ei => ei.id === itemIdParam || ei.id === itemId);
-    return found?.evalFunction === '经济效益评价';
-  })() : false;
+    return found?.evalFunction === '财务效益';  })() : false;
 
   if (!project || !form) {
     return <Layout><div className="flex items-center justify-center py-20 text-slate-400">未找到评价数据</div></Layout>;
@@ -200,7 +196,6 @@ export default function ProfEvalPage() {
                 <div><span className="text-slate-500">设备验收：</span><span className="text-slate-800">是</span></div>
                 <div><span className="text-slate-500">热负荷试车：</span><span className="text-slate-800">是</span></div>
                 <div><span className="text-slate-500">整改项：</span><span className="text-slate-800">无</span></div>
-                <div><span className="text-slate-500">技术目标实现：</span><span className="text-slate-800">已全面实现</span></div>
                 <div><span className="text-slate-500">自评总得分：</span><span className="text-slate-800 font-semibold">92分</span></div>
               </div>
             </div>
@@ -214,10 +209,8 @@ export default function ProfEvalPage() {
             </button>
             <div className="flex items-center gap-2">
               <button onClick={() => setSuccessMsg('暂存成功')} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #64748b, #475569)' }}>暂存</button>
-              <button onClick={() => setShowPresentModal(true)} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>呈核</button>
+              <button onClick={() => setShowSubmitModal(true)} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>提交</button>
               <button onClick={() => setShowApprovalModal(true)} className="px-4 py-1.5 text-sm text-emerald-600 border border-emerald-200 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap">审批详情</button>
-              <button onClick={() => setSuccessMsg('领导已确认')} className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}>领导确认</button>
-              <button onClick={() => setShowReturnModal(true)} className="px-4 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50 cursor-pointer whitespace-nowrap">退回</button>
               <button onClick={() => window.print()} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap flex items-center gap-1">
                 <i className="ri-printer-line" />列印
               </button>
@@ -226,7 +219,7 @@ export default function ProfEvalPage() {
         </div>
       </div>
 
-      {showPresentModal && <PresentModal onClose={() => setShowPresentModal(false)} onSubmit={() => { setShowPresentModal(false); setSuccessMsg('呈核成功，审批已发起'); }} />}
+      {showSubmitModal && <SubmitModal onClose={() => setShowSubmitModal(false)} onSubmit={() => { setShowSubmitModal(false); setSuccessMsg('提交成功，审批已发起'); }} />}
 
       {/* Approval Modal */}
       {showApprovalModal && (
@@ -267,43 +260,6 @@ export default function ProfEvalPage() {
             </div>
             <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
               <button onClick={() => setShowApprovalModal(false)} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Return Modal */}
-      {showReturnModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh]" onClick={() => setShowReturnModal(false)}>
-          <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-[480px]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <h2 className="text-base font-semibold text-slate-800">退回</h2>
-              <button onClick={() => setShowReturnModal(false)} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-slate-100 cursor-pointer"><i className="ri-close-line text-slate-500" /></button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div>
-                <label className="text-xs text-slate-600 mb-1 block">退回节点 <span className="text-red-500">*</span></label>
-                <select value={returnNode} onChange={e => setReturnNode(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500">
-                  <option value="">请选择退回节点</option>
-                  <option value="自评">自评</option>
-                  <option value="环保评价">环保评价</option>
-                  <option value="安全评价">安全评价</option>
-                  <option value="效防评价">效防评价</option>
-                  <option value="节能评价">节能评价</option>
-                  <option value="经济效益评价">经济效益评价</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-600 mb-1 block">退回原因 <span className="text-red-500">*</span></label>
-                <textarea value={returnReason} onChange={e => setReturnReason(e.target.value)} rows={3}
-                  placeholder="请输入退回原因" className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 resize-none" />
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200">
-              <button onClick={() => { setShowReturnModal(false); setReturnReason(''); setReturnNode(''); }} className="px-4 py-1.5 text-sm text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap">取消</button>
-              <button onClick={() => { if (!returnNode) { alert('请选择退回节点'); return; } if (!returnReason.trim()) { alert('请填写退回原因'); return; } setShowReturnModal(false); setReturnReason(''); setReturnNode(''); setSuccessMsg(`已退回至「${returnNode}」节点`); }}
-                className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer whitespace-nowrap" style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)' }}>确认退回</button>
             </div>
           </div>
         </div>

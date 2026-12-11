@@ -13,6 +13,8 @@
   createDate: string;
   /** 是否报批报建（与立项申请字段同步） */
   needApprovalPermit: '是' | '否';
+  /** 是否成立指挥部（与立项申请字段同步） */
+  hasHeadquarters: '是' | '否';
 }
 
 /** 项目大类 */
@@ -76,7 +78,7 @@ export interface ProjectMember {
   employeeNo: string;
   department: string;
   phone: string;
-  memberType: '项目负责人' | '项目申报人' | '合同经办人' | '项目创建人' | '项目成员' | '招标经理' | '采购经理' | '论证经办人' | '工程需求资料经办人' | '合同预付款申请资料经办人' | '合同预结算报支资料经办人' | '合同质保金报支资料经办人';
+  memberType: '项目负责人' | '项目申报人' | '合同经办人' | '项目创建人' | '项目成员' | '指挥长' | '招标经理' | '采购经理' | '论证经办人' | '工程需求资料经办人' | '合同预付款申请资料经办人' | '合同预结算报支资料经办人' | '合同质保金报支资料经办人';
   relatedContract: string;
   /** 关联合同编号（合同经办人展示用） */
   relatedContractNo?: string;
@@ -192,6 +194,7 @@ export const projects: ProjectItem[] = Array.from({ length: 15 }, (_, i) => {
     building: buildings[i % buildings.length],
     createDate: `2026-0${1 + (i % 5)}-${String(1 + (i % 28)).padStart(2, '0')}`,
     needApprovalPermit: mm.majorType === '零固' && i % 3 !== 0 ? '否' : (i % 5 === 0 ? '否' : '是'),
+    hasHeadquarters: i % 4 === 0 || mm.majorType === '新建' ? '是' : '否',
   };
 });
 
@@ -503,6 +506,7 @@ export const memberTypeConfig: Record<string, { color: string; icon: string }> =
   '合同经办人': { color: 'bg-blue-50 text-blue-700 border border-blue-200', icon: 'ri-file-text-line' },
   '项目创建人': { color: 'bg-teal-50 text-teal-700 border border-teal-200', icon: 'ri-user-add-line' },
   '项目成员': { color: 'bg-slate-100 text-slate-600 border border-slate-200', icon: 'ri-user-line' },
+  '指挥长': { color: 'bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200', icon: 'ri-medal-line' },
   '招标经理': { color: 'bg-orange-50 text-orange-700 border border-orange-200', icon: 'ri-auction-line' },
   '采购经理': { color: 'bg-pink-50 text-pink-700 border border-pink-200', icon: 'ri-shopping-cart-line' },
   '论证经办人': { color: 'bg-emerald-50 text-emerald-700 border border-emerald-200', icon: 'ri-file-search-line' },
@@ -962,7 +966,7 @@ export interface ImportedMemberRow {
 }
 
 const validMemberTypes = new Set<string>([
-  '项目负责人', '项目申报人', '项目提报人', '合同经办人', '项目创建人', '项目成员', '招标经理', '采购经理',
+  '项目负责人', '项目申报人', '项目提报人', '合同经办人', '项目创建人', '项目成员', '指挥长', '招标经理', '采购经理',
   '论证经办人', '工程需求资料经办人', '合同预付款申请资料经办人', '合同预结算报支资料经办人', '合同质保金报支资料经办人',
 ]);
 

@@ -40,6 +40,8 @@ function getStored(): SporadicAgreementRecord[] {
   try {
     const s = localStorage.getItem(AGREEMENT_DECLARE_STORAGE_KEY);
     if (s) return (JSON.parse(s) as SporadicAgreementRecord[]).map(withAgreementFormFields);
+    localStorage.removeItem('ng_sporadic_agreement_v9');
+    localStorage.removeItem('ng_sporadic_agreement_v8');
     localStorage.removeItem('ng_sporadic_agreement_v7');
     localStorage.removeItem('ng_sporadic_agreement_v6');
     localStorage.removeItem('ng_sporadic_agreement_v5');
@@ -287,7 +289,7 @@ export default function AgreementReviewPage() {
         <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">
           <div className="grid grid-cols-3 gap-x-6 gap-y-3">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">申报名称</label>
+              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">零星协议单名称</label>
               <input value={filterName} onChange={(e) => setFilterName(e.target.value)} placeholder="模糊匹配" className={inputCls} />
             </div>
             <div className="flex items-center gap-2">

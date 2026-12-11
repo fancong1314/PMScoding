@@ -10,7 +10,10 @@ import AttachmentUploadSection from '@/pages/project-initiation/declaration/form
 import { useMemo } from 'react';
 
 interface Props {
-  project: ProjectForRequirement;
+  /** 项目合同场景必传；零星工程可不传 */
+  project?: ProjectForRequirement | null;
+  /** project：挂立项；sporadic：零星工程需求计划 */
+  variant?: 'project' | 'sporadic';
   demand: EngineeringDemand;
   onClose: () => void;
 }
@@ -24,7 +27,14 @@ const statusCls: Record<string, string> = {
   已撤销: 'bg-gray-50 text-gray-600',
 };
 
-export default function DemandDetailModal({ project, demand, onClose }: Props) {
+export default function DemandDetailModal({
+  project = null,
+  variant = 'project',
+  demand,
+  onClose,
+}: Props) {
+  const isSporadic = variant === 'sporadic';
+  const projectName = project?.name || '';
   const attachConfigs = useMemo(() => getEngineeringRequirementAttachmentConfigs(), []);
   const feeLines = demand.feeLines?.length ? demand.feeLines : [];
   const totalBudget = feeLines.reduce((s, l) => s + l.budgetAmount, 0) || demand.demandAmount;
@@ -37,6 +47,24 @@ export default function DemandDetailModal({ project, demand, onClose }: Props) {
     });
     return map;
   }, [attachConfigs, demand.internalAttachments]);
+
+  const metaItems = isSporadic
+    ? [
+        { label: '申请人', value: demand.applicant || demand.handler },
+        { label: '申请时间', value: demand.applyTime || demand.createTime },
+        { label: '需求编号', value: demand.demandNo },
+      ]
+    : [
+        { label: '项目名称', value: `${projectName}（${project?.approvalNo || '—'}）` },
+        { label: '项目负责人', value: project?.projectManager || '—' },
+        { label: '项目大类', value: project?.majorType || '—' },
+        { label: '项目类型', value: project?.projectType || '—' },
+        { label: '立项号', value: project?.approvalNo || '—' },
+        { label: '实施主管部门', value: project?.implementUnit || '—' },
+        { label: '申请人', value: demand.applicant || demand.handler },
+        { label: '申请时间', value: demand.applyTime || demand.createTime },
+        { label: '需求编号', value: demand.demandNo },
+      ];
 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
@@ -61,17 +89,7 @@ export default function DemandDetailModal({ project, demand, onClose }: Props) {
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
           <div className="rounded-lg border border-steel-200 bg-slate-50/80 px-4 py-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
-              {[
-                { label: '项目名称', value: `${project.name}（${project.approvalNo}）` },
-                { label: '项目负责人', value: project.projectManager },
-                { label: '项目大类', value: project.majorType },
-                { label: '项目类型', value: project.projectType },
-                { label: '立项号', value: project.approvalNo },
-                { label: '实施主管部门', value: project.implementUnit },
-                { label: '申请人', value: demand.applicant || demand.handler },
-                { label: '申请时间', value: demand.applyTime || demand.createTime },
-                { label: '需求编号', value: demand.demandNo },
-              ].map((item) => (
+              {metaItems.map((item) => (
                 <div key={item.label} className="grid grid-cols-[130px_1fr] gap-3 items-center">
                   <span className="text-sm text-steel-500 text-right">{item.label}</span>
                   <span className="text-sm text-steel-800 font-medium truncate">{item.value || '—'}</span>
@@ -85,22 +103,33 @@ export default function DemandDetailModal({ project, demand, onClose }: Props) {
               label="需求名称"
               fullWidth
               value={
-                <div className="flex gap-0 rounded-md overflow-hidden border border-steel-200 font-normal">
-                  <span
-                    className="px-3 py-2 text-sm bg-slate-100 text-steel-500 whitespace-nowrap max-w-[45%] truncate border-r border-steel-200"
-                    title={project.name}
-                  >
-                    {project.name}
-                  </span>
-                  <span className="flex-1 px-3 py-2 text-sm text-steel-800 truncate" title={demand.demandName}>
-                    {extractDemandNameKeyword(demand.demandName, project.name) || demand.demandName || '—'}
-                  </span>
-                </div>
+                isSporadic ? (
+                  demand.demandName || '—'
+                ) : (
+                  <div className="flex gap-0 rounded-md overflow-hidden border border-steel-200 font-normal">
+                    <span
+                      className="px-3 py-2 text-sm bg-slate-100 text-steel-500 whitespace-nowrap max-w-[45%] truncate border-r border-steel-200"
+                      title={projectName}
+                    >
+                      {projectName || '—'}
+                    </span>
+                    <span className="flex-1 px-3 py-2 text-sm text-steel-800 truncate" title={demand.demandName}>
+                      {extractDemandNameKeyword(demand.demandName, projectName) || demand.demandName || '—'}
+                    </span>
+                  </div>
+                )
               }
             />
             <FormViewItem label="需求部门" value={demand.demandDept} />
             <FormViewItem label="采购目录" value={demand.purchaseCategory} />
             <FormViewItem label="需求类型" value={demand.demandType} />
+            <FormViewItem label="紧急程度" value={demand.urgencyLevel || '—'} />
+            {isSporadic && (
+              <FormViewItem
+                label="是否框架合同"
+                value={demand.isFrameworkContract ? '是' : '否'}
+              />
+            )}
             <FormViewItem label="计划招标时间" value={demand.planBidDate} />
             <FormViewItem label="采购方式" value={demand.purchaseMethod} />
             <FormViewItem label="报价方式" value={demand.quotationMethod || '—'} />
@@ -175,12 +204,16 @@ export default function DemandDetailModal({ project, demand, onClose }: Props) {
           </div>
 
           <AttachmentUploadSection
-            majorType={project.majorType}
+            majorType={project?.majorType || '营缮'}
             uploads={uploads}
             onChange={() => undefined}
             sectionRef={() => undefined}
             configs={attachConfigs}
-            sourceLabel="依据项目档案配置 · 项目合同管理 · 工程需求管理"
+            sourceLabel={
+              isSporadic
+                ? '零星工程需求申报所需附件'
+                : '依据项目档案配置 · 项目合同管理 · 工程需求管理'
+            }
             readonly
           />
         </div>

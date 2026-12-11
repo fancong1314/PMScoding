@@ -1,179 +1,316 @@
 import { useMemo, useState } from 'react';
 import Layout from '@/components/feature/Layout';
 import {
-  sporadicProjectTypes,
-  sporadicRequirementPlanRecords,
-  sporadicRequirementPlanStatusMap,
-  sporadicRequirementPlanStatusOptions,
-  sporadicSubmitUnits,
-  type SporadicRequirementPlanStatus,
-} from '@/mocks/sporadicProjectMocks';
-import ListPagination from '../components/ListPagination';
+  formatCurrency,
+  getSporadicEngineeringDemands,
+  type EngineeringDemand,
+} from '@/mocks/engineeringRequirementMocks';
+import ApprovalResultModal from '@/pages/project-contract/requirement/components/ApprovalResultModal';
+import DemandFormModal from '@/pages/project-contract/requirement/components/DemandFormModal';
+import DemandDetailModal from '@/pages/project-contract/requirement/components/DemandDetailModal';
 
+/**
+ * 零星工程需求计划：复用技术协议申报「需求计划清单」交互，
+ * 不展示立项号 / 项目名称 / 项目提报单位 / 项目负责人等项目字段。
+ */
 export default function SporadicRequirementPlanPage() {
-  const [filterNo, setFilterNo] = useState('');
-  const [filterName, setFilterName] = useState('');
-  const [filterUnit, setFilterUnit] = useState('');
-  const [filterType, setFilterType] = useState('');
-  const [filterStatus, setFilterStatus] = useState<SporadicRequirementPlanStatus | ''>('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const seedDemands = useMemo(() => getSporadicEngineeringDemands(), []);
+  const [demands, setDemands] = useState<EngineeringDemand[]>(seedDemands);
 
-  const matched = useMemo(() => {
-    return sporadicRequirementPlanRecords.filter((r) => {
-      if (filterNo && !r.planNo.includes(filterNo)) return false;
-      if (filterName && !r.planName.includes(filterName)) return false;
-      if (filterUnit && r.submitUnit !== filterUnit) return false;
-      if (filterType && r.projectType !== filterType) return false;
-      if (filterStatus && r.status !== filterStatus) return false;
-      return true;
-    });
-  }, [filterNo, filterName, filterUnit, filterType, filterStatus]);
+  const [showApprovalResult, setShowApprovalResult] = useState(false);
+  const [formMode, setFormMode] = useState<'add' | 'edit' | null>(null);
+  const [detailDemand, setDetailDemand] = useState<EngineeringDemand | null>(null);
+  const [selectedDemand, setSelectedDemand] = useState<EngineeringDemand | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<EngineeringDemand | null>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<EngineeringDemand | null>(null);
+  const [toast, setToast] = useState('');
 
-  const emptyHint = matched.length === 0;
-  const filtered = emptyHint ? sporadicRequirementPlanRecords : matched;
-  const pageOffset = (currentPage - 1) * pageSize;
-  const paginated = filtered.slice(pageOffset, pageOffset + pageSize);
-
-  const handleReset = () => {
-    setFilterNo('');
-    setFilterName('');
-    setFilterUnit('');
-    setFilterType('');
-    setFilterStatus('');
-    setCurrentPage(1);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
   };
 
-  const inputCls =
-    'w-full px-3 py-2 text-sm border border-steel-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-slate-50';
-  const thCls = 'px-3 py-2.5 text-xs font-semibold text-steel-500 text-left whitespace-nowrap';
-  const tdCls = 'px-3 py-2.5 text-sm text-steel-700';
+  const canModify = (status: string) => status === '新建' || status === '已驳回' || status === '已撤回';
+  const canDelete = (status: string) => status === '新建';
+  const canRevoke = (status: string) => status === '审批中';
+  const hasApprovalRecords = (status: string) => status !== '新建' && status !== '已撤回';
+
+  const statusBg: Record<string, string> = {
+    新建: 'bg-slate-100 text-slate-600',
+    审批中: 'bg-amber-50 text-amber-700',
+    已通过: 'bg-emerald-50 text-emerald-700',
+    已驳回: 'bg-red-50 text-red-700',
+    已撤回: 'bg-violet-50 text-violet-700',
+    已撤销: 'bg-gray-50 text-gray-600',
+  };
+
+  const thCls = 'px-3 py-3 text-xs font-semibold text-steel-600 whitespace-nowrap border-b border-steel-200 text-left';
+  const tdCls = 'px-3 py-3 border-b border-steel-100 whitespace-nowrap';
 
   return (
     <Layout>
-      <div className="space-y-3">
-        <div>
-          <h1 className="text-lg font-semibold text-steel-900">需求计划管理</h1>
-          <p className="text-xs text-steel-400 mt-0.5">管理零星工程施工需求计划提报与审批（当前仅支持列表查看）</p>
+      <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-steel-100">
+          <div>
+            <h1 className="text-base font-semibold text-steel-900">需求计划清单</h1>
+            <p className="text-xs text-steel-400 mt-0.5">零星工程需求申报与审批跟踪</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDemand(null);
+              setFormMode('add');
+            }}
+            className="px-4 py-2 text-sm text-white rounded-md cursor-pointer flex items-center gap-1 whitespace-nowrap"
+            style={{ background: 'linear-gradient(135deg,#1e3a5f,#2d5a8e)' }}
+          >
+            <i className="ri-add-line" />
+            新增
+          </button>
         </div>
 
-        <div className="bg-white rounded-lg border border-steel-200 px-4 py-3.5">
-          <div className="grid grid-cols-3 gap-x-6 gap-y-3">
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">计划编号</label>
-              <input value={filterNo} onChange={(e) => setFilterNo(e.target.value)} placeholder="模糊匹配" className={inputCls} />
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">计划名称</label>
-              <input value={filterName} onChange={(e) => setFilterName(e.target.value)} placeholder="模糊匹配" className={inputCls} />
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">提报单位</label>
-              <select value={filterUnit} onChange={(e) => setFilterUnit(e.target.value)} className={inputCls + ' cursor-pointer'}>
-                <option value="">全部单位</option>
-                {sporadicSubmitUnits.map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">项目类型</label>
-              <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={inputCls + ' cursor-pointer'}>
-                <option value="">全部类型</option>
-                {sporadicProjectTypes.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-steel-500 whitespace-nowrap w-24 text-right flex-shrink-0">审批状态</label>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value as SporadicRequirementPlanStatus | '')}
-                className={inputCls + ' cursor-pointer'}
-              >
-                {sporadicRequirementPlanStatusOptions.map((o) => (
-                  <option key={o.value || 'all'} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2 mt-3 pt-3 border-t border-steel-100">
-            <button type="button" onClick={handleReset} className="flex items-center gap-1.5 px-4 py-2 text-sm text-steel-500 border border-steel-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">
-              <i className="ri-refresh-line" />重置
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage(1)}
-              className="flex items-center gap-1.5 px-5 py-2 text-sm text-white rounded-md cursor-pointer whitespace-nowrap"
-              style={{ background: 'linear-gradient(135deg,#3b82f6,#1d4ed8)' }}
-            >
-              <i className="ri-search-line" />查询
-            </button>
-          </div>
-        </div>
-
-        {emptyHint && (
-          <div className="text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
-            未匹配到筛选结果，已回退展示全部需求计划演示数据
-          </div>
-        )}
-
-        <div className="bg-white rounded-lg border border-steel-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1200px]">
-              <thead>
-                <tr className="border-b border-steel-200" style={{ backgroundColor: '#f8fafc' }}>
-                  <th className={`${thCls} w-12 text-center`}>序号</th>
-                  <th className={thCls}>计划编号</th>
-                  <th className={thCls}>计划名称</th>
-                  <th className={thCls}>项目类型</th>
-                  <th className={thCls}>提报单位</th>
-                  <th className={thCls}>提报人</th>
-                  <th className={thCls}>提报时间</th>
-                  <th className={`${thCls} text-right`}>计划金额(万元)</th>
-                  <th className={thCls}>计划开-完工时间</th>
-                  <th className={`${thCls} text-center`}>审批状态</th>
-                  <th className={thCls}>备注</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[1280px]">
+            <thead>
+              <tr style={{ backgroundColor: '#f5f7fa' }}>
+                <th className={`${thCls} sticky left-0 z-20 min-w-[56px]`} style={{ backgroundColor: '#f5f7fa' }}>
+                  序号
+                </th>
+                <th className={`${thCls} sticky left-[56px] z-20 min-w-[120px]`} style={{ backgroundColor: '#f5f7fa', boxShadow: '2px 0 6px -2px rgba(0,0,0,0.06)' }}>
+                  需求编号
+                </th>
+                <th className={`${thCls} min-w-[220px]`}>需求名称</th>
+                <th className={thCls}>需求类型</th>
+                <th className={thCls}>采购目录</th>
+                <th className={thCls}>采购方式</th>
+                <th className={thCls}>计划招标时间</th>
+                <th className={thCls}>推荐供应商</th>
+                <th className={`${thCls} text-right`}>需求金额（元）</th>
+                <th className={thCls}>需求部门</th>
+                <th className={thCls}>申请人</th>
+                <th className={thCls}>申请时间</th>
+                <th className={thCls}>状态</th>
+                <th
+                  className={`${thCls} text-center sticky right-0 z-20 min-w-[220px]`}
+                  style={{ backgroundColor: '#f5f7fa', boxShadow: '-2px 0 6px -2px rgba(0,0,0,0.08)' }}
+                >
+                  操作
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {demands.length === 0 ? (
+                <tr>
+                  <td colSpan={14} className="px-3 py-16 text-center text-sm text-steel-400">
+                    暂无需求计划，请点击「新增」
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {paginated.map((r, idx) => {
-                  const st = sporadicRequirementPlanStatusMap[r.status];
+              ) : (
+                demands.map((d, idx) => {
+                  const rowBg = idx % 2 === 0 ? '#ffffff' : '#fafbfd';
                   return (
-                    <tr key={r.id} className="border-b border-steel-100 hover:bg-slate-50/80 transition-colors">
-                      <td className={`${tdCls} text-center text-steel-400 text-xs`}>{pageOffset + idx + 1}</td>
-                      <td className={`${tdCls} whitespace-nowrap font-mono text-xs`}>{r.planNo}</td>
-                      <td className={`${tdCls} font-medium max-w-[260px]`}>
-                        <div className="truncate" title={r.planName}>{r.planName}</div>
+                    <tr key={d.id} style={{ backgroundColor: rowBg }}>
+                      <td className={`${tdCls} text-steel-500 sticky left-0 z-10`} style={{ backgroundColor: rowBg }}>
+                        {idx + 1}
                       </td>
-                      <td className={`${tdCls} whitespace-nowrap`}>
-                        <span className="inline-flex px-2 py-0.5 text-xs rounded-full bg-slate-100 text-steel-600">{r.projectType}</span>
+                      <td
+                        className={`${tdCls} font-mono text-xs text-steel-700 sticky left-[56px] z-10`}
+                        style={{ backgroundColor: rowBg, boxShadow: '2px 0 6px -2px rgba(0,0,0,0.04)' }}
+                      >
+                        {d.demandNo}
                       </td>
-                      <td className={`${tdCls} whitespace-nowrap`}>{r.submitUnit}</td>
-                      <td className={`${tdCls} whitespace-nowrap`}>{r.submitter}</td>
-                      <td className={`${tdCls} whitespace-nowrap text-xs text-steel-500`}>{r.submitTime}</td>
-                      <td className={`${tdCls} text-right font-mono whitespace-nowrap`}>{r.planAmount.toFixed(2)}</td>
-                      <td className={`${tdCls} whitespace-nowrap text-xs text-steel-600`}>
-                        {r.startDate}<span className="text-steel-300 mx-1">至</span>{r.endDate}
+                      <td className={tdCls}>
+                        <button
+                          type="button"
+                          onClick={() => setDetailDemand(d)}
+                          className="text-sky-600 hover:underline cursor-pointer text-left"
+                        >
+                          {d.demandName}
+                        </button>
                       </td>
-                      <td className={`${tdCls} text-center whitespace-nowrap`}>
-                        <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${st.cls}`}>{st.label}</span>
+                      <td className={`${tdCls} text-steel-700`}>{d.demandType}</td>
+                      <td className={`${tdCls} text-steel-700`}>{d.purchaseCategory}</td>
+                      <td className={`${tdCls} text-steel-700`}>{d.purchaseMethod}</td>
+                      <td className={`${tdCls} text-steel-600`}>{d.planBidDate || '—'}</td>
+                      <td className={`${tdCls} text-steel-700`}>
+                        {d.recommendSupplier && d.supplierName ? d.supplierName : '—'}
                       </td>
-                      <td className={`${tdCls} max-w-[200px]`}>
-                        <div className="truncate text-steel-500" title={r.remark}>{r.remark || '—'}</div>
+                      <td className={`${tdCls} text-steel-800 font-medium text-right tabular-nums`}>
+                        {formatCurrency(d.demandAmount)}
+                      </td>
+                      <td className={`${tdCls} text-steel-700`}>{d.demandDept}</td>
+                      <td className={`${tdCls} text-steel-700`}>{d.applicant || d.handler}</td>
+                      <td className={`${tdCls} text-steel-500`}>
+                        {(d.applyTime || d.createTime || '').slice(0, 10) || '—'}
+                      </td>
+                      <td className={tdCls}>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusBg[d.status]}`}>
+                          {d.status}
+                        </span>
+                      </td>
+                      <td
+                        className={`${tdCls} text-center sticky right-0 z-10`}
+                        style={{ backgroundColor: rowBg, boxShadow: '-2px 0 6px -2px rgba(0,0,0,0.06)' }}
+                      >
+                        <div className="inline-flex items-center gap-1">
+                          {canModify(d.status) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDemand(d);
+                                setFormMode('edit');
+                              }}
+                              className="px-2 py-1 text-xs text-sky-700 border border-sky-200 rounded hover:bg-sky-50 cursor-pointer"
+                            >
+                              编辑
+                            </button>
+                          ) : (
+                            <span className="px-2 py-1 text-xs text-steel-300 border border-steel-100 rounded bg-slate-50">
+                              编辑
+                            </span>
+                          )}
+                          {hasApprovalRecords(d.status) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDemand(d);
+                                setShowApprovalResult(true);
+                              }}
+                              className="px-2 py-1 text-xs text-steel-600 border border-steel-200 rounded hover:bg-slate-50 cursor-pointer"
+                            >
+                              查看审批
+                            </button>
+                          ) : (
+                            <span className="px-2 py-1 text-xs text-steel-300 border border-steel-100 rounded bg-slate-50">
+                              查看审批
+                            </span>
+                          )}
+                          {canDelete(d.status) ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete(d)}
+                              className="px-2 py-1 text-xs text-red-600 border border-red-200 rounded hover:bg-red-50 cursor-pointer"
+                            >
+                              删除
+                            </button>
+                          ) : null}
+                          {canRevoke(d.status) ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRevoke(d)}
+                              className="px-2 py-1 text-xs text-amber-600 border border-amber-200 rounded hover:bg-amber-50 cursor-pointer"
+                            >
+                              撤销
+                            </button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <ListPagination
-            total={filtered.length}
-            currentPage={currentPage}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
-          />
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
+
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 bg-slate-800 text-white text-sm rounded-lg shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {formMode && (
+        <DemandFormModal
+          mode={formMode}
+          variant="sporadic"
+          demand={formMode === 'edit' ? selectedDemand : null}
+          onClose={() => {
+            setFormMode(null);
+            setSelectedDemand(null);
+          }}
+          onSaved={(msg) => showToast(msg)}
+        />
+      )}
+
+      {detailDemand && (
+        <DemandDetailModal
+          variant="sporadic"
+          demand={detailDemand}
+          onClose={() => setDetailDemand(null)}
+        />
+      )}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white rounded-lg shadow-xl p-5 w-96">
+            <h3 className="text-base font-semibold text-steel-800 mb-2">确认删除</h3>
+            <p className="text-sm text-steel-600 mb-4">
+              确定删除需求「{confirmDelete.demandName}」吗？此操作不可撤销。
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="px-4 py-1.5 text-sm border border-steel-200 rounded-md cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemands((prev) => prev.filter((x) => x.id !== confirmDelete.id));
+                  setConfirmDelete(null);
+                  showToast('删除成功');
+                }}
+                className="px-4 py-1.5 text-sm text-white bg-red-500 rounded-md cursor-pointer"
+              >
+                确认删除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmRevoke && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white rounded-lg shadow-xl p-5 w-96">
+            <h3 className="text-base font-semibold text-steel-800 mb-2">确认撤销</h3>
+            <p className="text-sm text-steel-600 mb-4">
+              确定撤销需求「{confirmRevoke.demandName}」的审批吗？
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmRevoke(null)}
+                className="px-4 py-1.5 text-sm border border-steel-200 rounded-md cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemands((prev) =>
+                    prev.map((x) =>
+                      x.id === confirmRevoke.id ? { ...x, status: '已撤回' as const } : x,
+                    ),
+                  );
+                  setConfirmRevoke(null);
+                  showToast('撤销成功');
+                }}
+                className="px-4 py-1.5 text-sm text-white rounded-md cursor-pointer"
+                style={{ background: 'linear-gradient(135deg,#f59e0b,#d97706)' }}
+              >
+                确认撤销
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showApprovalResult && selectedDemand && (
+        <ApprovalResultModal demand={selectedDemand} onClose={() => setShowApprovalResult(false)} />
+      )}
     </Layout>
   );
 }
